@@ -323,3 +323,8 @@ html[data-consent] .floating-actions {
     animation: none;
   }
 }
+
+/* Floating patches fade in together on first load; the swell is kept for patches added later. */
+.no-swell .swell {
+  animation: none;
+}

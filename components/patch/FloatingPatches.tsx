@@ -63,7 +63,10 @@ function layout(w: number, h: number): Spot[] {
  * their shapes, colours and sizes follow what the customer is building.
  *
  * Kept cheap on purpose:
- *  - artwork is pre-rendered once per design (sprites.ts); flat SVG until then
+ *  - artwork is pre-rendered once per design (sprites.ts). Nothing shows until
+ *    it's ready, then all the patches fade in together: no flat stand-ins that
+ *    pop and then change. (Flat shapes only if the browser can't render 3D.)
+ *  - later, a new design in the pack swells in once its artwork is ready
  *  - movement is CSS transforms only
  *  - each patch animates only while it is on screen
  */
@@ -72,6 +75,9 @@ export function FloatingPatches() {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   const [sprites, setSprites] = useState<Record<string, string[]>>({});
+  const [failed, setFailed] = useState<Record<string, true>>({});
+  const [shown, setShown] = useState(false);
+  const [intro, setIntro] = useState(true);
 
   // Measure the area to fill. Small height changes keep the current layout.
   useEffect(() => {
@@ -104,7 +110,7 @@ export function FloatingPatches() {
         const c = colourOf(d);
         getSprites(d.shape, c.patch, c.theme.bubblegum, c.glass)
           .then((urls) => !cancelled && setSprites((prev) => ({ ...prev, [`${d.shape}|${c.id}`]: urls })))
-          .catch(() => {}); // no WebGL: flat shapes stay
+          .catch(() => !cancelled && setFailed((prev) => ({ ...prev, [`${d.shape}|${c.id}`]: true }))); // no WebGL: flat shapes
       }
     };
     const idle = "requestIdleCallback" in window;
@@ -116,6 +122,18 @@ export function FloatingPatches() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [designsKey]);
+
+  // First appearance: wait until every design's artwork is ready, then fade everything in at once.
+  const allReady = designs.length > 0 && designs.every((d) => sprites[`${d.shape}|${colourOf(d).id}`] || failed[`${d.shape}|${colourOf(d).id}`]);
+  useEffect(() => {
+    if (shown || !allReady || !box) return;
+    const raf = requestAnimationFrame(() => setShown(true));
+    const t = window.setTimeout(() => setIntro(false), 1400);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+    };
+  }, [allReady, box, shown]);
 
   // Pause every patch that is off screen.
   useEffect(() => {
@@ -135,7 +153,11 @@ export function FloatingPatches() {
   }, [spots]);
 
   return (
-    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden transition-opacity duration-1000 ease-out ${shown ? "opacity-100" : "opacity-0"} ${intro ? "no-swell" : ""}`}
+    >
       {spots.map((s, i) => {
         const design = strips[Math.min(strips.length - 1, Math.floor(s.pick * strips.length))];
         const colour = colourOf(design);
@@ -168,11 +190,11 @@ export function FloatingPatches() {
               {src ? (
                 // eslint-disable-next-line @next/next/no-img-element -- generated in the browser, nothing to optimise
                 <img key={src} src={src} alt="" className="swell size-full" draggable={false} style={{ animationDelay: `${(i % 7) * 60}ms` }} />
-              ) : (
+              ) : failed[`${design.shape}|${colour.id}`] ? (
                 <span key={`${design.shape}-${colour.id}`} className="swell block size-full">
                   <ShapeIcon shape={design.shape} fill={colour.theme.bubblegum} className="size-full scale-[0.8] opacity-70" />
                 </span>
-              )}
+              ) : null}
             </span>
           </span>
         );

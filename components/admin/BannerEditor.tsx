@@ -18,7 +18,7 @@ export function BannerEditor({ initial }: { initial: Announcement[] }) {
     <div className="space-y-6">
       <Card title="Preview" description={live.length ? "How the top of the shop looks with the messages switched on." : "Nothing is switched on, so the shop shows no banner."}>
         <div className="overflow-hidden rounded-2xl ring-1 ring-[color-mix(in_srgb,var(--color-ink)_12%,transparent)]">
-          {live.length ? <AnnouncementBar key={JSON.stringify(live)} initial={live} /> : <p className="px-4 py-3 text-sm text-ink/60">No banner</p>}
+          {live.length ? <AnnouncementBar key={JSON.stringify(live)} initial={live} preview /> : <p className="px-4 py-3 text-sm text-ink/60">No banner</p>}
         </div>
       </Card>
 

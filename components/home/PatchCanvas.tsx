@@ -14,9 +14,9 @@ type Look = { shape: ShapeId; colour: string; sheen: string; glass: boolean };
  * - Leans toward the cursor and tips flat as you scroll.
  * - Draws a frame only while it is actually moving, then stops. The gentle
  *   idle float is a CSS transform, so it costs no rendering.
- * - three.js loads on demand. Nothing shows until it's ready (no stand-in that
- *   then changes), and the patch swells in. Without WebGL a flat patch in the
- *   chosen shape shows instead.
+ * - three.js loads on demand. Nothing shows until the patch is fully drawn in
+ *   its final shape, size and angle; then it fades in. No stand-in, no change of
+ *   shape on the way. Without WebGL a flat patch in the chosen shape shows instead.
  */
 export function PatchCanvas() {
   const { active } = usePack();
@@ -58,7 +58,7 @@ export function PatchCanvas() {
       const pointer = { x: 0, y: 0 };
       const current = { x: REST.x, y: REST.y };
       const FULL = 1.28; // resting size of the patch
-      let size = reduce ? FULL : 0.15; // swells up from a point on first show
+      let size = FULL;
       let scroll = 0;
       let visible = true;
       let raf = 0;
@@ -123,7 +123,14 @@ export function PatchCanvas() {
       window.addEventListener("scroll", onScroll, { passive: true });
       document.addEventListener("visibilitychange", invalidate);
       frame();
-      setMode("3d");
+      // Reveal only after the browser has painted the finished patch a couple of times.
+      requestAnimationFrame(() => {
+        stage.setSize(el.clientWidth);
+        stage.render();
+        requestAnimationFrame(() => {
+          if (!disposed) setMode("3d");
+        });
+      });
 
       cleanup = () => {
         cancelAnimationFrame(raf);
@@ -150,7 +157,7 @@ export function PatchCanvas() {
       {/* Soft contact shadow */}
       <div className={`absolute inset-x-[16%] bottom-[6%] h-[14%] rounded-[50%] bg-ink/20 blur-2xl transition-opacity duration-500 ${mode === "loading" ? "opacity-0" : "opacity-100"}`} />
       {mode === "flat" && <ShapeIcon shape={look.shape} fill={look.sheen} className="absolute inset-[14%] size-[72%]" />}
-      <canvas ref={canvas} className={`absolute inset-0 size-full transition-opacity duration-300 ${mode === "3d" ? "opacity-100" : "opacity-0"}`} />
+      <canvas ref={canvas} className={`absolute inset-0 size-full transition-opacity duration-700 ease-out ${mode === "3d" ? "opacity-100" : "opacity-0"}`} />
     </div>
   );
 }
