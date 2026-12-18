@@ -8,7 +8,6 @@ import {
   endSession,
   getAdmins,
   normaliseEmail,
-  requireAdmin,
   saveAdmins,
   startSession,
   validEmail,

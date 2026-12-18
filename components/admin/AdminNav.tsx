@@ -20,7 +20,7 @@ const links = [
   { href: "/admin/admins", label: "Admins" },
 ];
 
-export function AdminNav({ email }: { email: string }) {
+export function AdminNav() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const current = links.find((l) => (l.href === "/admin" ? path === l.href : path.startsWith(l.href)));

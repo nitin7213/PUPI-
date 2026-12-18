@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next";
-import { site } from "@/site.config";
 import { getSettings } from "@/lib/settings/server";
 import { connection } from "next/server";
 import { siteOrigin } from "@/lib/server/origin";

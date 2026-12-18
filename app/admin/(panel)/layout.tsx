@@ -7,7 +7,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const email = await requireAdmin();
   return (
     <div className="md:flex">
-      <AdminNav email={email} />
+      <AdminNav />
       <main className="min-w-0 flex-1 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto max-w-4xl">
           {/* Always-visible account bar: who's signed in, back to the shop, sign out. */}
