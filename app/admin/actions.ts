@@ -278,7 +278,6 @@ export async function savePack(input: PackSettings): Promise<Result> {
       id,
       label,
       headline: str(c.headline, 80),
-      tagline: str(c.tagline, 60) || undefined,
       hex: ("#" + c.hex.replace("#", "")).toUpperCase(),
       glass: !!c.glass,
       popular: !!c.popular,

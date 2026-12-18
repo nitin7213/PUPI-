@@ -182,9 +182,6 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
               <Field label="Line shown under the pack">
                 <input className={inputCls} value={c.headline} onChange={(e) => setColour(i, { headline: e.target.value })} />
               </Field>
-              <Field label="Hover tip (optional)" hint="Shown when a shopper points at this colour, e.g. “Be bold. Wear it pink.” Leave empty for none.">
-                <input className={inputCls} value={c.tagline ?? ""} maxLength={60} onChange={(e) => setColour(i, { tagline: e.target.value })} />
-              </Field>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:col-span-3">
                 <Toggle checked={c.enabled !== false} onChange={(v) => setColour(i, { enabled: v })} label="Shown on the shop" />
                 <Toggle checked={!c.soldOut} onChange={(v) => setColour(i, { soldOut: !v })} label="In stock" />

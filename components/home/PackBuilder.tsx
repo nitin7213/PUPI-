@@ -54,6 +54,30 @@ function addStripHint(product: Product, count: number) {
 }
 
 /** Choose a strip, then its size, shape and colour. Sized so all three steps fit one laptop screen. */
+/** One colour to pick: swatch and name, with its Bestseller or Out of stock badge. */
+function ColourChip({ colour, checked, onPick }: { colour: (typeof pack.colours)[number]; checked: boolean; onPick: () => void }) {
+  return (
+    <label className="relative flex h-11 cursor-pointer items-center gap-2.5 rounded-full bg-cream pr-5 pl-1.5 font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)] has-checked:shadow-[inset_0_0_0_2.5px_var(--color-ink)] has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-disabled:cursor-not-allowed has-disabled:opacity-45 has-disabled:hover:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)]">
+      <Badge soldOut={colour.soldOut} popular={colour.popular} />
+      <input
+        type="radio"
+        name="colour"
+        className="sr-only"
+        disabled={colour.soldOut}
+        aria-describedby={colour.soldOut ? "out-of-stock-note" : undefined}
+        checked={checked}
+        onChange={onPick}
+      />
+      <span
+        className="size-8 shrink-0 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]"
+        style={{ background: colour.swatch ?? colour.theme.bubblegum }}
+        aria-hidden="true"
+      />
+      {colour.label}
+    </label>
+  );
+}
+
 export function PackBuilder({ product }: { product: Product }) {
   const { strips, active, select, update, add, remove, canAdd, canRemove } = usePack();
   const largest = Math.max(...pack.sizes.map((s) => s.mm));
@@ -176,48 +200,29 @@ export function PackBuilder({ product }: { product: Product }) {
       </Step>
 
       <Step n={3} title="Make it yours.">
-        <div className="grid grid-cols-2 gap-2 pt-1.5 sm:flex sm:flex-wrap sm:gap-2.5">
-          {pack.colours.map((colour) => (
-            <label
-              key={colour.id}
-              className="group/colour relative flex h-11 cursor-pointer items-center gap-2.5 rounded-full bg-cream pr-5 pl-1.5 font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)] has-checked:shadow-[inset_0_0_0_2.5px_var(--color-ink)] has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-disabled:cursor-not-allowed has-disabled:opacity-45 has-disabled:hover:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)]"
-            >
-              <Badge soldOut={colour.soldOut} popular={colour.popular} />
-              <input
-                type="radio"
-                name="colour"
-                className="sr-only"
-                disabled={colour.soldOut}
-                aria-describedby={colour.soldOut ? "out-of-stock-note" : undefined}
-                checked={active.colour === colour.id}
-                onChange={() => update({ colour: colour.id })}
-              />
-              <span
-                className="size-8 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]"
-                style={{ background: colour.swatch ?? colour.theme.bubblegum }}
-                aria-hidden="true"
-              />
-              {colour.label}
-              {/* hover tip nudging towards colour (set per colour in Admin → Pack & prices) */}
-              {colour.tagline && !colour.soldOut && (
-                <span
-                  role="tooltip"
-                  className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2.5 w-max max-w-[14rem] -translate-x-1/2 translate-y-1 rounded-2xl px-4 py-2.5 text-center text-sm leading-snug font-semibold text-ink opacity-0 shadow-[0_8px_20px_rgb(36_32_36/0.15),inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_15%,transparent)] transition-[opacity,transform] duration-200 group-hover/colour:translate-y-0 group-hover/colour:opacity-100 [@media(hover:none)]:hidden"
-                  style={{ background: colour.theme.blush }}
-                >
-                  {colour.tagline}
-                </span>
-              )}
-            </label>
-          ))}
+        {/* Two groups: the see-through default on its own, and the colours as our recommendation. */}
+        <div className="flex flex-col gap-3 pt-1.5 sm:flex-row sm:items-stretch">
+          {pack.colours.some((c) => c.glass) && (
+            <div className="shrink-0 sm:py-3">
+              <p className="mb-2.5 text-sm font-semibold text-ink/70">Barely there</p>
+              <div className="flex flex-wrap gap-2.5">
+                {pack.colours.filter((c) => c.glass).map((colour) => (
+                  <ColourChip key={colour.id} colour={colour} checked={active.colour === colour.id} onPick={() => update({ colour: colour.id })} />
+                ))}
+              </div>
+            </div>
+          )}
+          {pack.colours.some((c) => !c.glass) && (
+            <div className="min-w-0 flex-1 rounded-[1.5rem] border-[1.5px] border-bubblegum bg-blush/70 p-3 shadow-[inset_0_1px_rgb(255_255_255/0.4)]">
+              <p className="mb-2.5 text-sm font-semibold">Be bold</p>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
+                {pack.colours.filter((c) => !c.glass).map((colour) => (
+                  <ColourChip key={colour.id} colour={colour} checked={active.colour === colour.id} onPick={() => update({ colour: colour.id })} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-        {/* While the default see-through colour is on, a gentle nudge to try a colour (also for touch screens). */}
-        {colourOf(active).glass && pack.colours.some((c) => !c.glass && !c.soldOut && c.enabled !== false) && (
-          <p className="mt-3 text-sm font-semibold text-ink/75">Feeling bold? Try a colour.</p>
-        )}
-        {!colourOf(active).glass && colourOf(active).tagline && (
-          <p className="mt-3 text-sm font-semibold text-ink/75 [@media(hover:hover)]:hidden">{colourOf(active).tagline}</p>
-        )}
         {(pack.sizes.some((x) => x.soldOut) || pack.shapes.some((x) => x.soldOut) || pack.colours.some((x) => x.soldOut)) && (
           <p id="out-of-stock-note" className="mt-3 text-sm text-ink/70">
             Out of stock for now. Check back soon.

@@ -10,8 +10,6 @@ export type ColourOption = {
   id: string;
   label: string;
   headline: string;
-  /** a short nudge shown when hovering this colour in the builder, e.g. "Be bold. Wear it pink." */
-  tagline?: string;
   hex: string;
   /** see-through patch (Clear) */
   glass?: boolean;

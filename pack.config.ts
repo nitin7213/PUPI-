@@ -37,10 +37,10 @@ export const defaultPack: PackSettings = {
   ],
   colours: [
     { id: "clear", label: "Clear", headline: "Barely there.", hex: "#DCD3CE", glass: true },
-    { id: "pink", label: "Pink", headline: "Feeling pretty in pink?", tagline: "Be bold. Wear it pink.", hex: "#F3AFC8", popular: true },
-    { id: "green", label: "Green", headline: "A little fresh energy.", tagline: "Be bold. Go green.", hex: "#A8DDB1" },
-    { id: "blue", label: "Blue", headline: "Keeping it cool.", tagline: "Be bold. Make it blue.", hex: "#A9CDF2" },
-    { id: "yellow", label: "Yellow", headline: "Sunshine on your skin.", tagline: "Be bold. Bring the sunshine.", hex: "#F7D57A", soldOut: true },
+    { id: "pink", label: "Pink", headline: "Feeling pretty in pink?", hex: "#F3AFC8", popular: true },
+    { id: "green", label: "Green", headline: "A little fresh energy.", hex: "#A8DDB1" },
+    { id: "blue", label: "Blue", headline: "Keeping it cool.", hex: "#A9CDF2" },
+    { id: "yellow", label: "Yellow", headline: "Sunshine on your skin.", hex: "#F7D57A", soldOut: true },
   ],
 };
 
