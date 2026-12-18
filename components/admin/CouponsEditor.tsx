@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveCoupons } from "@/app/admin/actions";
+import { couponToBanner, saveCoupons } from "@/app/admin/actions";
 import type { Coupon } from "@/lib/settings/types";
 import { couponLabel, couponLive } from "@/lib/coupons";
 import { Card, Field, inputCls, SaveBar, smallBtn, Toggle, useSave } from "./ui";
@@ -26,11 +26,24 @@ export function CouponsEditor({ initial, shopify }: { initial: Coupon[]; shopify
           <Card
             key={i}
             title={c.code ? `${c.code} · ${couponLabel(c)}` : `Coupon ${i + 1}`}
-            description={`Status: ${status}`}
+            description={`Status: ${status}${c.creator ? ` · a creator's code (${c.creator})` : ""}`}
             actions={
-              <button type="button" className={smallBtn} onClick={() => setItems(items.filter((_, j) => j !== i))} aria-label={`Remove coupon ${c.code || i + 1}`}>
-                Remove
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={smallBtn}
+                  disabled={!c.code || save.busy}
+                  onClick={async () => {
+                    set(i, { active: true });
+                    await save.run(() => couponToBanner(items, c.code));
+                  }}
+                >
+                  Show in banner
+                </button>
+                <button type="button" className={smallBtn} onClick={() => setItems(items.filter((_, j) => j !== i))} aria-label={`Remove coupon ${c.code || i + 1}`}>
+                  Remove
+                </button>
+              </div>
             }
           >
             <div className="space-y-4">

@@ -387,10 +387,6 @@ html[data-consent] .floating-actions {
 .belt-track {
   animation: belt var(--belt-duration, 48s) linear infinite;
 }
-.belt:hover .belt-track,
-.belt:focus-within .belt-track {
-  animation-play-state: paused;
-}
 @media (prefers-reduced-motion: reduce) {
   .belt {
     overflow-x: auto;
@@ -412,5 +408,26 @@ html[data-consent] .floating-actions {
 @media (min-width: 768px) {
   .hero-word {
     --hero-rest: calc(9rem + max(1.9 * clamp(2.75rem, 7vw, 6rem), 10.5rem));
+  }
+}
+.belt:hover .belt-track {
+  animation-play-state: paused;
+}
+/* Creator posts are toned to the theme: a light wash of the pack colour, and dimmer in dark mode. */
+.creator-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-blush);
+  mix-blend-mode: multiply;
+  opacity: 0.18;
+  pointer-events: none;
+}
+:root[data-theme="dark"] .creator-media {
+  filter: brightness(0.72) saturate(0.9);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .creator-media {
+    filter: brightness(0.72) saturate(0.9);
   }
 }

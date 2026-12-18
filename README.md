@@ -37,6 +37,7 @@ Everything about the shop is run from the admin, without touching code. Admins s
 | Stock | Packs in stock for each pack size, or no stock tracking. (Individual sizes, shapes and colours are marked out of stock in Pack & prices.) |
 | Coupons | Discount codes for the cart: % or ₹ off, minimum order, last day, on/off. Sent to Shopify once it's connected. |
 | Banner | The offer shown in the header, with its coupon. |
+| Creator program | Program on/off, the buyer's discount, the creator's commission and the minimum payout, all the wording of /creators, every creator's code with orders, sales, earnings, payouts (mark a payout request as paid), and collab requests. |
 | Customers | Everyone who created an account: name, email, how they sign in, whether they want offers by email. Download as a spreadsheet. Switch on Google sign-in. |
 | Creators | Photos, videos (uploaded to Shopify Files) or Instagram post and reel links for "Worn by creators", which moves as a looping belt. Creators are shown by name only; the shop doesn't link out to their profiles. |
 | Questions | The FAQ. |
@@ -81,6 +82,10 @@ Codes work for 10 minutes and 5 tries; a new one can be sent after a minute, up 
 Accounts are kept with the site's other data (the `.data` folder on your computer, Redis when hosted), with passwords stored hashed.
 
 **Addresses:** Shopify's checkout asks for the delivery address and keeps it on the order and the Shopify customer record. Shoppers who use Shop Pay at checkout get their addresses remembered by Shop Pay. The site's own account page doesn't store addresses.
+
+### Creator program (/creators)
+
+Three kinds of account: admins, shoppers, and creators. A shopper becomes a creator when they get a code on /creators: after signing in, they give their Instagram handle (and a UPI ID for payouts if they like) and get their own code, for example ANANYA10, plus a share link (`/?code=ANANYA10`) that puts the code in a visitor's cart. Buyers get the program's % off with it; the creator earns their commission % of each order. Their account page shows "Creator account" with what they've earned, been paid and can take out, and a button to request a payout once it reaches the minimum (₹1,000 to start). Orders and earnings come from Shopify orders that used the code, so they show once the store is live. Bigger creators send a collab request instead; it shows in Admin → Creator program.
 
 ### Offer banner
 

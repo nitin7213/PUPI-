@@ -122,7 +122,7 @@ function CodeNotice({ sent, onResend, busy }: { sent: CodeSent; onResend: () => 
 }
 
 /** Sign in, create an account (details, then an emailed code) or reset a forgotten password. */
-export function AccountForms({ google, initialTab = "signin" }: { google: boolean; initialTab?: "signin" | "signup" }) {
+export function AccountForms({ google, initialTab = "signin", next = "" }: { google: boolean; initialTab?: "signin" | "signup"; next?: string }) {
   const [view, setView] = useState<View>(initialTab);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -204,6 +204,7 @@ export function AccountForms({ google, initialTab = "signin" }: { google: boolea
 
         {view === "signin" && (
           <form key="signin" onSubmit={(e) => submit(e, signIn)} className="space-y-3">
+            <input type="hidden" name="next" value={next} />
             {emailField}
             <label className="block">
               <span className="mb-1.5 flex items-baseline justify-between text-sm font-semibold">
@@ -244,7 +245,7 @@ export function AccountForms({ google, initialTab = "signin" }: { google: boolea
               </p>
             </form>
             {sent && (
-              <form key="signup-code" onSubmit={(e) => submit(e, (fd) => finishSignUp(sent.email, String(fd.get("code"))))} className="space-y-3">
+              <form key="signup-code" onSubmit={(e) => submit(e, (fd) => finishSignUp(sent.email, String(fd.get("code")), next || "/"))} className="space-y-3">
                 <h2 className="display text-3xl">Check your email.</h2>
                 <CodeNotice sent={sent} busy={busy} onResend={() => run(() => resendCode("signup", sent.email))} />
                 <CodeInput />

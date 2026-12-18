@@ -13,6 +13,7 @@ const links = [
   { href: "/admin/coupons", label: "Coupons" },
   { href: "/admin/banner", label: "Banner" },
   { href: "/admin/creators", label: "Creators" },
+  { href: "/admin/creator-program", label: "Creator program" },
   { href: "/admin/questions", label: "Questions" },
   { href: "/admin/policies", label: "Policies" },
   { href: "/admin/store", label: "Store details" },

@@ -28,6 +28,12 @@ const WEAK = "Your password needs at least 8 characters, with a capital letter, 
 
 type SignupData = { name: string; hash: string; marketing: boolean };
 
+/** Where to go after signing in: a page on this site (like /creators), else home. */
+const safeNext = (v: unknown) => {
+  const n = String(v ?? "");
+  return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/admin") ? n : "/";
+};
+
 /** Copy the account to Shopify's customers when the admin key is connected. Never blocks sign-up. */
 async function syncToShopify(email: string) {
   try {
@@ -89,7 +95,7 @@ export async function startSignUp(form: FormData): Promise<CodeSent | Fail> {
   return sendCode("signup", email, data, name);
 }
 
-export async function finishSignUp(emailIn: string, code: string): Promise<Fail> {
+export async function finishSignUp(emailIn: string, code: string, next = "/"): Promise<Fail> {
   if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
   const email = normalise(emailIn);
   const checked = await checkCode<SignupData>("signup", email, code);
@@ -107,7 +113,7 @@ export async function finishSignUp(emailIn: string, code: string): Promise<Fail>
     return fail("Couldn't create your account. Try again.");
   }
   await syncToShopify(email);
-  redirect("/"); // new shoppers land on the shop, greeted by name
+  redirect(safeNext(next)); // new shoppers land on the shop (or the page they came from)
 }
 
 /** Send another code for a sign-up or reset already started. */
@@ -144,7 +150,7 @@ export async function signIn(form: FormData): Promise<Fail> {
   }
   await clearAttempts("customer");
   await startCustomerSession(c);
-  redirect("/");
+  redirect(safeNext(form.get("next")));
 }
 
 export async function signOutAction() {

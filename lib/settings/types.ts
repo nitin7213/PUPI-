@@ -10,6 +10,8 @@ export type ColourOption = {
   id: string;
   label: string;
   headline: string;
+  /** a short nudge shown when hovering this colour in the builder, e.g. "Be bold. Wear it pink." */
+  tagline?: string;
   hex: string;
   /** see-through patch (Clear) */
   glass?: boolean;
@@ -84,8 +86,30 @@ export type BannerSettings = { items: Announcement[] };
  * amount: `value` is money off the order. `minTotal` is the smallest order it
  * works on (0 = any); `ends` is the last day (YYYY-MM-DD), or "" for no end.
  */
-export type Coupon = { code: string; kind: "percent" | "amount"; value: number; active: boolean; minTotal: number; ends: string };
+export type Coupon = { code: string; kind: "percent" | "amount"; value: number; active: boolean; minTotal: number; ends: string; /** set for a creator's own code: their email */ creator?: string };
 export type CouponSettings = { items: Coupon[] };
+
+/**
+ * Wording of the creator program page (/creators). {buyer}, {commission} and
+ * {min} are filled in with the program's numbers.
+ */
+export type ProgramCopy = {
+  heading: string;
+  intro: string;
+  steps: { title: string; text: string }[];
+  payoutNote: string;
+  codeHeading: string;
+  codeText: string;
+  collabHeading: string;
+  collabText: string;
+};
+
+/**
+ * The creator program: buyers get `buyerPercent` off with a creator's code; the
+ * creator earns `commissionPercent` of the order, paid out once they have at
+ * least `minPayout` rupees.
+ */
+export type ProgramSettings = { enabled: boolean; buyerPercent: number; commissionPercent: number; minPayout: number; copy: ProgramCopy };
 
 export type Settings = {
   pack: PackSettings;
@@ -96,6 +120,7 @@ export type Settings = {
   email: EmailSettings;
   banner: BannerSettings;
   coupons: CouponSettings;
+  program: ProgramSettings;
 };
 
 /** The part of the settings the browser needs. No secrets. */

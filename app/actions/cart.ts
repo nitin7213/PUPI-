@@ -9,6 +9,8 @@ import { currentCustomer } from "@/lib/customers";
 import { getSettings } from "@/lib/settings/server";
 import type { Cart, LineInput } from "@/lib/shopify/types";
 
+/** Set from a creator's share link (?code=…); their code goes into the cart. */
+const REF_COOKIE = "pupi_ref";
 const COOKIE = "pupi_cart";
 const MAX_PACKS_PER_LINE = 10;
 
@@ -78,11 +80,21 @@ export async function addPack(strips: unknown): Promise<CartResult> {
     const id = await readId();
     // A stored cart can expire or complete at Shopify; start a new one if so.
     const existing = id ? await commerce.getCart(id) : null;
-    const cart = existing
+    let cart = existing
       ? await commerce.addLines(existing.id, [built.line])
       : await commerce.createCart([built.line], (await currentCustomer())?.email);
+    // Came from a creator's share link? Put their code in the cart (if it works and none is there yet).
+    const ref = (await cookies()).get(REF_COOKIE)?.value;
+    let notice: string | undefined;
+    if (ref && cart.discountCodes.length === 0) {
+      const withCode = await commerce.setDiscountCodes(cart.id, [ref]);
+      if (withCode.discountCodes.some((d) => d.applicable)) {
+        cart = withCode;
+        notice = `${ref} applied.`;
+      } else cart = await commerce.setDiscountCodes(cart.id, []);
+    }
     await save(cart);
-    return { ok: true, cart };
+    return { ok: true, cart, notice };
   } catch (e) {
     console.error("[cart] add failed:", e);
     return { ok: false, error: FAILED };

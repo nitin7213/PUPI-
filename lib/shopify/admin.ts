@@ -439,3 +439,13 @@ export async function syncCoupons(coupons: CouponLike[], removed: string[]) {
   }
   return problems;
 }
+
+/** Orders that used a discount code, and their value (for creator commissions). */
+export async function salesForCode(code: string): Promise<{ orders: number; sales: number }> {
+  const data = await adminFetch<{ orders: { nodes: { currentSubtotalPriceSet: { shopMoney: { amount: string } } }[] } }>(
+    `query($q: String!) { orders(first: 250, query: $q) { nodes { currentSubtotalPriceSet { shopMoney { amount } } } } }`,
+    { q: `discount_code:${code}` },
+  );
+  const nodes = data.orders.nodes;
+  return { orders: nodes.length, sales: Math.round(nodes.reduce((s, o) => s + Number(o.currentSubtotalPriceSet.shopMoney.amount), 0)) };
+}

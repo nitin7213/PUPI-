@@ -22,7 +22,7 @@ import { policies } from "@/content/policies";
 import { getShopifyConfig } from "@/lib/shopify/config";
 import { shopifyFetch } from "@/lib/shopify/client";
 import * as admin from "@/lib/shopify/admin";
-import type { Announcement, Coupon, ContentSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
+import type { Announcement, Coupon, ContentSettings, ProgramSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
 
 export type Result = { ok: boolean; message: string };
 const ok = (message: string): Result => ({ ok: true, message });
@@ -278,6 +278,7 @@ export async function savePack(input: PackSettings): Promise<Result> {
       id,
       label,
       headline: str(c.headline, 80),
+      tagline: str(c.tagline, 60) || undefined,
       hex: ("#" + c.hex.replace("#", "")).toUpperCase(),
       glass: !!c.glass,
       popular: !!c.popular,
@@ -626,4 +627,141 @@ export async function saveCoupons(list: Coupon[]): Promise<Result> {
   } catch (e) {
     return fail(errorText(e));
   }
+}
+
+/* ================= creator program ================= */
+
+export async function saveProgram(input: ProgramSettings): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const buyerPercent = Math.round(Number(input.buyerPercent));
+  const commissionPercent = Math.round(Number(input.commissionPercent));
+  if (!(buyerPercent >= 1 && buyerPercent <= 50)) return fail("The buyer's discount must be between 1% and 50%.");
+  if (!(commissionPercent >= 1 && commissionPercent <= 50)) return fail("The commission must be between 1% and 50%.");
+  const minPayout = Math.round(Number(input.minPayout));
+  if (!(minPayout >= 0 && minPayout <= 100000)) return fail("Enter the minimum payout in rupees.");
+  const c = input.copy;
+  const copy = {
+    heading: str(c?.heading, 80),
+    intro: str(c?.intro, 400),
+    steps: [0, 1, 2, 3].map((i) => ({ title: str(c?.steps?.[i]?.title, 60), text: str(c?.steps?.[i]?.text, 240) })),
+    payoutNote: str(c?.payoutNote, 300),
+    codeHeading: str(c?.codeHeading, 60),
+    codeText: str(c?.codeText, 240),
+    collabHeading: str(c?.collabHeading, 60),
+    collabText: str(c?.collabText, 400),
+  };
+  if (!copy.heading || copy.steps.some((x) => !x.title)) return fail("The page needs a heading and a title for each of the 4 steps.");
+  try {
+    const s = await getSettings();
+    await saveSection("program", { enabled: Boolean(input.enabled), buyerPercent, commissionPercent, minPayout, copy });
+    // Creators' codes give buyers the program's discount, so keep them in step.
+    const coupons = s.coupons.items.map((c) => (c.creator ? { ...c, kind: "percent" as const, value: buyerPercent } : c));
+    await saveSection("coupons", { items: coupons });
+    refreshSite();
+    if ((await getShopifyConfig()).adminConfigured) {
+      try {
+        await admin.syncCoupons(coupons.filter((c) => c.creator), []);
+      } catch (e) {
+        return fail(`Saved here, but couldn't update the codes in Shopify: ${errorText(e)}`);
+      }
+    }
+    revalidatePath("/creators");
+    return ok(`Saved. Buyers get ${buyerPercent}% off with a creator's code; new creators earn ${commissionPercent}%; payouts from ₹${minPayout}.`);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export type CreatorCodeRow = { email: string; commission: number; status: "active" | "paused"; paid: number; remove?: boolean };
+
+/** Per creator: their commission %, paused or active (their code stops working while paused), payouts made, or remove. */
+export async function saveCreatorCodes(rows: CreatorCodeRow[]): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const { listAffiliates, saveAffiliates } = await import("@/lib/affiliates");
+  try {
+    const list = await listAffiliates();
+    const byEmail = new Map((rows ?? []).map((r) => [r.email, r]));
+    const removed = list.filter((a) => byEmail.get(a.email)?.remove);
+    const kept = list
+      .filter((a) => !byEmail.get(a.email)?.remove)
+      .map((a) => {
+        const r = byEmail.get(a.email);
+        if (!r) return a;
+        return {
+          ...a,
+          commission: Math.min(50, Math.max(1, Math.round(Number(r.commission) || a.commission))),
+          status: r.status === "paused" ? ("paused" as const) : ("active" as const),
+          paid: Math.max(0, Math.round(Number(r.paid) || 0)),
+        };
+      });
+    await saveAffiliates(kept);
+    const s = await getSettings();
+    const coupons = s.coupons.items
+      .filter((c) => !removed.some((a) => a.code === c.code))
+      .map((c) => {
+        const a = kept.find((x) => x.code === c.code);
+        return a ? { ...c, active: a.status === "active" } : c;
+      });
+    await saveSection("coupons", { items: coupons });
+    refreshSite();
+    revalidatePath("/admin/creator-program");
+    if ((await getShopifyConfig()).adminConfigured) {
+      try {
+        await admin.syncCoupons(coupons.filter((c) => c.creator), removed.map((a) => a.code));
+      } catch (e) {
+        return fail(`Saved here, but couldn't update the codes in Shopify: ${errorText(e)}`);
+      }
+    }
+    return ok("Saved.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export async function setCollabStatus(id: string, status: "new" | "contacted" | "closed"): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const { listCollabs, saveCollabs } = await import("@/lib/affiliates");
+  const list = await listCollabs();
+  await saveCollabs(list.map((c) => (c.id === id ? { ...c, status: ["new", "contacted", "closed"].includes(status) ? status : c.status } : c)));
+  revalidatePath("/admin/creator-program");
+  return ok("Updated.");
+}
+
+/** "Show in banner" on a coupon: publish the coupons (with this one on), then put a ready-made message for it first in the banner. */
+export async function couponToBanner(list: Coupon[], code: string): Promise<Result> {
+  const saved = await saveCoupons((list ?? []).map((c) => (c.code.trim().toUpperCase() === code.trim().toUpperCase() ? { ...c, active: true } : c)));
+  if (!saved.ok && !saved.message.startsWith("Saved here")) return saved;
+  const s = await getSettings();
+  const c = s.coupons.items.find((x) => x.code === code.trim().toUpperCase());
+  if (!c) return fail("Publish the coupon first.");
+  const { couponLabel } = await import("@/lib/coupons");
+  const min = c.minTotal > 0 ? ` on orders over ₹${c.minTotal.toLocaleString("en-IN")}` : "";
+  const text = `Use coupon ${c.code} for ${couponLabel(c)} your pack${min}`;
+  const others = s.banner.items.filter((a) => a.code !== c.code);
+  const existing = s.banner.items.find((a) => a.code === c.code);
+  const message = { id: existing?.id ?? Math.random().toString(36).slice(2, 10), text: existing?.text || text, code: c.code, link: existing?.link ?? "", active: true };
+  try {
+    await saveSection("banner", { items: [message, ...others] });
+    refreshSite();
+    return ok(`${c.code} is on and showing first in the banner: “${message.text}”. Edit the wording in Admin → Banner.`);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+/** The team has paid a creator's payout request: add it to what they've been paid, and clear the request. */
+export async function markPayoutPaid(email: string): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const { listAffiliates, saveAffiliates } = await import("@/lib/affiliates");
+  const list = await listAffiliates();
+  const a = list.find((x) => x.email === email);
+  if (!a?.payoutRequest) return fail("There's no payout request for this creator.");
+  const amount = a.payoutRequest.amount;
+  await saveAffiliates(list.map((x) => (x.email === email ? { ...x, paid: x.paid + amount, payoutRequest: undefined } : x)));
+  revalidatePath("/admin/creator-program");
+  return ok(`Marked ₹${amount.toLocaleString("en-IN")} as paid to ${a.handle}.`);
 }

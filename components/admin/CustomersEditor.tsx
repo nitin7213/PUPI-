@@ -7,7 +7,7 @@ import { Card, Field, inputCls, primaryBtn, smallBtn, Status, useSave } from "./
 
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "–");
 
-export function CustomersList({ customers }: { customers: CustomerSummary[] }) {
+export function CustomersList({ customers, creators = [] }: { customers: CustomerSummary[]; creators?: string[] }) {
   const remove = useSave();
   const [confirm, setConfirm] = useState<string | null>(null);
   if (!customers.length) return <p className="text-sm text-ink/70">No accounts yet.</p>;
@@ -19,6 +19,7 @@ export function CustomersList({ customers }: { customers: CustomerSummary[] }) {
             <tr>
               <th className="py-2 pr-4 font-semibold">Name</th>
               <th className="py-2 pr-4 font-semibold">Email</th>
+              <th className="py-2 pr-4 font-semibold">Account</th>
               <th className="py-2 pr-4 font-semibold">Signs in with</th>
               <th className="py-2 pr-4 font-semibold">Offers by email</th>
               <th className="py-2 pr-4 font-semibold">Joined</th>
@@ -32,6 +33,7 @@ export function CustomersList({ customers }: { customers: CustomerSummary[] }) {
               <tr key={c.email} className="border-t border-[color-mix(in_srgb,var(--color-ink)_10%,transparent)]">
                 <td className="py-2.5 pr-4 font-semibold">{c.name || "–"}</td>
                 <td className="py-2.5 pr-4">{c.email}</td>
+                <td className="py-2.5 pr-4">{creators.includes(c.email) ? "Creator" : "Shopper"}</td>
                 <td className="py-2.5 pr-4">{c.methods.map((m) => (m === "google" ? "Google" : "Email")).join(", ")}</td>
                 <td className="py-2.5 pr-4">{c.marketing ? "Yes" : "No"}</td>
                 <td className="py-2.5 pr-4 whitespace-nowrap">{day(c.createdAt)}</td>

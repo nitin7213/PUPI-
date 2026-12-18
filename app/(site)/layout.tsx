@@ -7,6 +7,7 @@ import { currentCustomer } from "@/lib/customers";
 import { currentAdmin } from "@/lib/admin/session";
 import { getSettings, publicBanner } from "@/lib/settings/server";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
+import { RefCapture } from "@/components/RefCapture";
 import { BANNER_CLOSED_COOKIE, bannerSig } from "@/lib/banner";
 import { ConfigProvider } from "@/components/ConfigProvider";
 import { PackProvider } from "@/components/pack/PackProvider";
@@ -75,6 +76,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </CartProvider>
       </PackProvider>
       <TabPresence />
+      <RefCapture />
       <ConsentBanner />
       <Analytics gaId={settings.site.gaId} />
     </ConfigProvider>

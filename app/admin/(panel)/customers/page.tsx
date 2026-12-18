@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { listCustomers } from "@/lib/customers";
+import { listAffiliates } from "@/lib/affiliates";
 import { googleConfig } from "@/lib/google";
 import { emailConfig, testMode } from "@/lib/email";
 import { getShopifyConfig } from "@/lib/shopify/config";
@@ -10,7 +11,7 @@ import { CustomersList, EmailSetup, GoogleSetup } from "@/components/admin/Custo
 export const metadata: Metadata = { title: "Customers" };
 
 export default async function CustomersPage() {
-  const [customers, google, cfg, origin, email] = await Promise.all([listCustomers(), googleConfig(), getShopifyConfig(), siteOrigin(), emailConfig()]);
+  const [customers, google, cfg, origin, email, affiliates] = await Promise.all([listCustomers(), googleConfig(), getShopifyConfig(), siteOrigin(), emailConfig(), listAffiliates()]);
   return (
     <>
       <PageTitle
@@ -33,7 +34,7 @@ export default async function CustomersPage() {
             )
           }
         >
-          <CustomersList customers={customers} />
+          <CustomersList customers={customers} creators={affiliates.map((a) => a.email)} />
         </Card>
         <EmailSetup provider={email.provider} hasKey={email.hasKey} fromEmail={email.fromEmail} fromName={email.fromName} testMode={testMode()} />
         <GoogleSetup clientId={google.clientId} hasSecret={Boolean(google.clientSecret)} callback={`${origin}/account/google/callback`} origin={origin} />

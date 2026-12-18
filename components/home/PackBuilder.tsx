@@ -180,7 +180,7 @@ export function PackBuilder({ product }: { product: Product }) {
           {pack.colours.map((colour) => (
             <label
               key={colour.id}
-              className="relative flex h-11 cursor-pointer items-center gap-2.5 rounded-full bg-cream pr-5 pl-1.5 font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)] has-checked:shadow-[inset_0_0_0_2.5px_var(--color-ink)] has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-disabled:cursor-not-allowed has-disabled:opacity-45 has-disabled:hover:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)]"
+              className="group/colour relative flex h-11 cursor-pointer items-center gap-2.5 rounded-full bg-cream pr-5 pl-1.5 font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-ink)] has-checked:shadow-[inset_0_0_0_2.5px_var(--color-ink)] has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-disabled:cursor-not-allowed has-disabled:opacity-45 has-disabled:hover:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_18%,transparent)]"
             >
               <Badge soldOut={colour.soldOut} popular={colour.popular} />
               <input
@@ -198,9 +198,26 @@ export function PackBuilder({ product }: { product: Product }) {
                 aria-hidden="true"
               />
               {colour.label}
+              {/* hover tip nudging towards colour (set per colour in Admin → Pack & prices) */}
+              {colour.tagline && !colour.soldOut && (
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2.5 w-max max-w-[14rem] -translate-x-1/2 translate-y-1 rounded-2xl px-4 py-2.5 text-center text-sm leading-snug font-semibold text-ink opacity-0 shadow-[0_8px_20px_rgb(36_32_36/0.15),inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_15%,transparent)] transition-[opacity,transform] duration-200 group-hover/colour:translate-y-0 group-hover/colour:opacity-100 [@media(hover:none)]:hidden"
+                  style={{ background: colour.theme.blush }}
+                >
+                  {colour.tagline}
+                </span>
+              )}
             </label>
           ))}
         </div>
+        {/* While the default see-through colour is on, a gentle nudge to try a colour (also for touch screens). */}
+        {colourOf(active).glass && pack.colours.some((c) => !c.glass && !c.soldOut && c.enabled !== false) && (
+          <p className="mt-3 text-sm font-semibold text-ink/75">Feeling bold? Try a colour.</p>
+        )}
+        {!colourOf(active).glass && colourOf(active).tagline && (
+          <p className="mt-3 text-sm font-semibold text-ink/75 [@media(hover:hover)]:hidden">{colourOf(active).tagline}</p>
+        )}
         {(pack.sizes.some((x) => x.soldOut) || pack.shapes.some((x) => x.soldOut) || pack.colours.some((x) => x.soldOut)) && (
           <p id="out-of-stock-note" className="mt-3 text-sm text-ink/70">
             Out of stock for now. Check back soon.
