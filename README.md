@@ -33,10 +33,12 @@ Everything about the shop is run from the admin, without touching code. Admins s
 | --- | --- |
 | Overview | A launch checklist, and (with Shopify connected) sales for the last 30 days: revenue, orders, packs, strips, the most picked shapes, colours and sizes, and recent orders. |
 | Shopify | Connect your store by pasting its address and keys, check the connection, and create the PUPI product in Shopify in one click, with every pack size priced. |
-| Pack & prices | Sizes, shapes, colours (with a colour picker), Bestseller badges, "In stock" switches (out-of-stock options show greyed out), price per strip, pack discounts, fewest and most strips. Shows the price of every pack size. "Update prices in Shopify" copies them to Shopify. |
+| Pack & prices | Sizes, shapes, colours (with a colour picker) in the order they show on the shop (Up and Down to reorder), Bestseller badges, "In stock" switches (out-of-stock options show greyed out), price per strip, pack discounts, fewest and most strips. Shows the price of every pack size. "Update prices in Shopify" copies them to Shopify. |
 | Stock | Packs in stock for each pack size, or no stock tracking. (Individual sizes, shapes and colours are marked out of stock in Pack & prices.) |
+| Coupons | Discount codes for the cart: % or ₹ off, minimum order, last day, on/off. Sent to Shopify once it's connected. |
+| Banner | The offer shown in the header, with its coupon. |
 | Customers | Everyone who created an account: name, email, how they sign in, whether they want offers by email. Download as a spreadsheet. Switch on Google sign-in. |
-| Creators | Photos, videos (uploaded to Shopify Files) or Instagram post and reel links for "Worn by creators". |
+| Creators | Photos, videos (uploaded to Shopify Files) or Instagram post and reel links for "Worn by creators", which moves as a looping belt. Creators are shown by name only; the shop doesn't link out to their profiles. |
 | Questions | The FAQ. |
 | Policies | Privacy, terms, shipping, returns. Optionally also updates Shopify's own policy pages shown at checkout. |
 | Store details | Contact details, social links, delivery estimate, product facts, Google Analytics, and the "shop is live" switch. |
@@ -80,9 +82,9 @@ Accounts are kept with the site's other data (the `.data` folder on your compute
 
 **Addresses:** Shopify's checkout asks for the delivery address and keeps it on the order and the Shopify customer record. Shoppers who use Shop Pay at checkout get their addresses remembered by Shop Pay. The site's own account page doesn't store addresses.
 
-### Top banner
+### Offer banner
 
-The strip across the top of the shop (Admin → Banner). Each message can have a coupon code, shown as a tap-to-copy button, and a link. Switch messages on or off, reorder them, then Publish: new visitors see it at once and open pages update within about 20 seconds. A coupon code only works in the cart once the same code exists in Shopify → Discounts.
+The offer pill in the middle of the shop's header (Admin → Banner). It takes no room of its own, so the first screen always fits and closing it moves nothing; phones show just the coupon. Each message can have a coupon code, shown as a tap-to-copy button, and a link. Switch messages on or off, reorder them, then Publish: new visitors see it at once and open pages update within about 20 seconds. The Banner page warns if a message's code isn't a live coupon in Admin → Coupons.
 
 ### Cookies
 
@@ -104,7 +106,7 @@ The server re-checks every pack before it touches the cart (`app/actions/cart.ts
 
 ### Discount codes
 
-Create codes in Shopify's own admin (Discounts). Customers enter them in the cart; Shopify checks them, and an applied code carries through to checkout. Codes that don't apply to the cart are rejected with a message. In demo mode, codes are switched off.
+Create codes in Admin → Coupons: a code, % off or ₹ off, an optional minimum order and last day, and an on/off switch. Shoppers type them in the cart and the discount shows straight away. Before Shopify is connected, the demo cart applies them itself. Once Shopify is connected (with the read/write discounts permission), publishing also creates or updates the same codes in Shopify, so checkout honours them; Shopify then checks each code, and codes that don't apply are rejected with a message.
 
 ### Delivery dates
 

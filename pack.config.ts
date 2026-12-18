@@ -44,7 +44,7 @@ export const defaultPack: PackSettings = {
   ],
 };
 
-export type LiveColour = ColourOption & {
+type LiveColour = ColourOption & {
   /** colour of the 3D patches */
   patch: string;
   /** how the option is drawn in the picker */
@@ -69,7 +69,7 @@ function liveColour(c: ColourOption): LiveColour {
 }
 
 /** Turn stored settings into the values the site uses: only enabled options, palettes worked out. */
-export function livePack(p: PackSettings): LivePack {
+function livePack(p: PackSettings): LivePack {
   const on = <T extends { enabled?: boolean }>(list: T[]) => {
     const enabled = list.filter((x) => x.enabled !== false);
     return enabled.length ? enabled : list.slice(0, 1);

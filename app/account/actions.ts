@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { checkLogin, clearAttempts, countAttempt, loginAllowed, startSession, validEmail, waitText } from "@/lib/admin/session";
+import { checkLogin, clearAttempts, countAttempt, loginAllowed, startSession, triesLeft, validEmail, waitText } from "@/lib/admin/session";
 import { checkPassword, createCustomer, currentCustomer, deleteCustomer, endCustomerSession, findCustomer, normalise, setPassword, startCustomerSession, updateCustomer } from "@/lib/customers";
 import { getShopifyConfig } from "@/lib/shopify/config";
 import { createShopifyCustomer } from "@/lib/shopify/admin";
@@ -16,6 +16,12 @@ export type Fail = { ok: false; message: string };
 export type CodeSent = { ok: true; email: string; resendIn: number; message: string; testCode?: string };
 
 const fail = (message: string): Fail => ({ ok: false, message });
+/** Adds "2 more tries before a 2-minute wait." once 3 or fewer tries are left. */
+const withTriesLeft = async (message: string, scope: string) => {
+  const { left, wait } = await triesLeft(scope);
+  if (left > 3) return message;
+  return `${message} ${left === 1 ? "1 more try" : `${left} more tries`} before a ${wait.replace(" minutes", "-minute")} wait.`;
+};
 const tooMany = async (scope: string) =>
   scope === "code" ? `That's a lot of codes. Try again in ${await waitText(scope)}.` : `Too many wrong tries. Try again in ${await waitText(scope)}.`;
 const WEAK = "Your password needs at least 8 characters, with a capital letter, a small letter, a number and a special character.";
@@ -134,7 +140,7 @@ export async function signIn(form: FormData): Promise<Fail> {
     if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
     const existing = await findCustomer(email);
     if (existing && !existing.hash) return fail("That email signs in with Google. Use “Continue with Google”.");
-    return fail("That email and password don't match.");
+    return fail(await withTriesLeft("That email and password don't match.", "customer"));
   }
   await clearAttempts("customer");
   await startCustomerSession(c);

@@ -9,10 +9,6 @@ export async function getCommerce() {
   return (await getShopifyConfig()).configured ? store : demo;
 }
 
-export async function isDemo() {
-  return !(await getShopifyConfig()).configured;
-}
-
 export type ProductResult =
   | { status: "ok"; product: Product }
   | { status: "missing"; handle: string }

@@ -3,8 +3,8 @@
  * what the business needs to state there. Replace every `todo` with real,
  * reviewed text before launch. Nothing here is legal advice.
  */
-export type PolicySection = { heading: string; todo: string };
-export type Policy = { slug: string; title: string; summary: string; sections: PolicySection[] };
+type PolicySection = { heading: string; todo: string };
+type Policy = { slug: string; title: string; summary: string; sections: PolicySection[] };
 
 export const policies: Policy[] = [
   {

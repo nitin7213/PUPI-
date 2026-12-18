@@ -54,31 +54,29 @@ function InstagramEmbed({ url }: { url: string }) {
           <button type="button" onClick={openConsent} className="btn btn-ink min-h-10 px-4 text-sm">
             Allow and show
           </button>
-          <a href={url} target="_blank" rel="noopener" className="btn btn-line min-h-10 px-4 text-sm">
-            Open on Instagram
-          </a>
         </div>
       </div>
     );
   }
+  // Instagram's embed is its header, the post, then captions. Crop to the post so it fills
+  // the card (like a cover photo), and turn off scrolling inside it.
   return (
-    <iframe
-      src={embed}
-      title="Instagram post"
-      loading="lazy"
-      allow="encrypted-media; picture-in-picture"
-      className="absolute inset-0 size-full border-0 bg-white"
-    />
+    <div className="@container absolute inset-0 overflow-hidden bg-white">
+      <iframe
+        src={embed}
+        title="Instagram post"
+        loading="lazy"
+        scrolling="no"
+        allow="encrypted-media; picture-in-picture"
+        className="absolute left-0 w-full border-0 bg-white"
+        style={{ top: "calc(-55px - 26cqw)", height: "calc(55px + 178cqw + 220px)" }}
+      />
+    </div>
   );
 }
 
 function CreatorCard({ creator }: { creator: Creator }) {
   const { media } = creator;
-  const credit = (
-    <>
-      <span className="font-semibold">{creator.name}</span> {creator.handle}
-    </>
-  );
   return (
     <figure>
       <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-blush">
@@ -96,13 +94,7 @@ function CreatorCard({ creator }: { creator: Creator }) {
       <figcaption className="mt-3 leading-snug">
         {creator.caption && <p>{creator.caption}</p>}
         <p className="mt-1 text-sm text-ink/70">
-          {creator.url ? (
-            <a href={creator.url} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
-              {credit}
-            </a>
-          ) : (
-            credit
-          )}
+          <span className="font-semibold">{creator.name}</span> {creator.handle}
         </p>
       </figcaption>
     </figure>
@@ -146,7 +138,11 @@ export function Creators({ creators }: { creators: Creator[] }) {
   if (creators.length === 0 && !placeholders) return null;
 
   const contact = site.business.email ? `mailto:${site.business.email}` : "/contact";
-  const items = placeholders ? [0, 1, 2, 3] : creators;
+  const items: (Creator | number)[] = placeholders ? [0, 1, 2, 3, 4, 5] : creators;
+  // Enough cards to run past the widest screen, then the whole set twice so the belt loops seamlessly.
+  const set: (Creator | number)[] = [];
+  while (set.length < 8) set.push(...items);
+  const seconds = set.length * 6;
 
   return (
     <section id="creators" className="py-16 md:py-24">
@@ -161,13 +157,18 @@ export function Creators({ creators }: { creators: Creator[] }) {
           </p>
         </div>
 
-        {/* A swipeable row on phones, a grid on wider screens */}
-        <ul className="-mx-[clamp(1.25rem,4vw,3rem)] mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[clamp(1.25rem,4vw,3rem)] pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:px-0">
-          {items.map((item, i) => (
-            <li key={i} className="w-[72%] shrink-0 snap-start sm:w-[44%] md:w-auto">
-              {typeof item === "number" ? <PlaceholderCard index={item} /> : <CreatorCard creator={item} />}
-            </li>
-          ))}
+      </div>
+
+      {/* A belt that keeps moving: pauses on hover or focus; still (and swipeable) with reduced motion. */}
+      <div className="belt mt-10 overflow-hidden" style={{ "--belt-duration": `${seconds}s` } as React.CSSProperties}>
+        <ul className="belt-track flex w-max">
+          {[0, 1].map((copy) =>
+            set.map((item, i) => (
+              <li key={`${copy}-${i}`} aria-hidden={copy === 1 || undefined} className="mr-4 w-[clamp(220px,24vw,320px)] shrink-0 md:mr-5">
+                {typeof item === "number" ? <PlaceholderCard index={item} /> : <CreatorCard creator={item} />}
+              </li>
+            )),
+          )}
         </ul>
       </div>
     </section>

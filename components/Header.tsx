@@ -12,7 +12,7 @@ import { useAdmin, useShopper } from "@/components/ConfigProvider";
  * floats at the bottom; on wider screens it sits in the top row and floats
  * once that row scrolls away.
  */
-export function Header() {
+export function Header({ offer }: { offer?: React.ReactNode }) {
   const { count, openCart } = useCart();
   const shopper = useShopper();
   const admin = useAdmin();
@@ -30,14 +30,16 @@ export function Header() {
 
   return (
     <>
-      <header ref={row} className="wrap flex h-16 items-center justify-between gap-6">
-        <div className="-ml-1 flex items-center gap-1.5">
+      <header ref={row} className="wrap flex h-16 items-center justify-between gap-2 sm:gap-4">
+        <div className="-ml-1 flex shrink-0 items-center gap-1.5">
           <Link href="/" className="px-1 text-2xl font-extrabold tracking-tight" aria-label="PUPI home">
             PUPI
           </Link>
           <ThemePatch className="hover:bg-blush" />
         </div>
-        <div className="-mr-2 flex items-center gap-1">
+        {/* the offer from Admin → Banner, in the middle of the row */}
+        <div className="flex min-w-0 flex-1 justify-center">{offer}</div>
+        <div className="-mr-2 flex shrink-0 items-center gap-1">
           {admin && (
             <Link href="/admin" className="flex h-9 items-center rounded-full bg-ink px-3.5 text-sm font-semibold text-cream hover:opacity-90" title={`Signed in as ${admin}`}>
               Admin
@@ -45,7 +47,7 @@ export function Header() {
           )}
           <Link
             href="/account"
-            className={`flex h-11 items-center gap-2 rounded-full hover:bg-blush ${shopper ? "px-3" : "w-11 justify-center"}`}
+            className={`flex h-11 items-center gap-2 rounded-full hover:bg-blush ${shopper ? "w-11 justify-center sm:w-auto sm:px-3" : "w-11 justify-center"}`}
             aria-label={shopper ? `Your account, signed in as ${shopper.name}` : "Your account"}
             title={shopper ? shopper.email : "Your account"}
           >
@@ -53,7 +55,7 @@ export function Header() {
               <circle cx="12" cy="8.5" r="3.7" stroke="currentColor" strokeWidth="1.7" />
               <path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
             </svg>
-            {shopper && <span className="max-w-[9rem] truncate font-medium">Hi, {shopper.name}</span>}
+            {shopper && <span className="hidden max-w-[9rem] truncate font-medium sm:inline">Hi, {shopper.name}</span>}
           </Link>
           <button
             type="button"

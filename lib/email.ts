@@ -27,7 +27,7 @@ export async function emailConfig() {
 /** While testing on your own computer (npm run dev) without email set up, codes are shown instead of sent. */
 export const testMode = () => process.env.NODE_ENV === "development";
 
-export type Mail = { to: string; subject: string; text: string; html: string };
+type Mail = { to: string; subject: string; text: string; html: string };
 
 export async function sendEmail(mail: Mail): Promise<void> {
   const cfg = await emailConfig();

@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { saveBanner } from "@/app/admin/actions";
-import type { Announcement } from "@/lib/settings/types";
+import type { Announcement, Coupon } from "@/lib/settings/types";
+import { couponLabel, couponLive } from "@/lib/coupons";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Card, Field, inputCls, move, RowControls, SaveBar, smallBtn, Toggle, useSave } from "./ui";
 
 const blank = (): Announcement => ({ id: Math.random().toString(36).slice(2, 10), text: "", code: "", link: "", active: true });
 
-export function BannerEditor({ initial }: { initial: Announcement[] }) {
+export function BannerEditor({ initial, coupons }: { initial: Announcement[]; coupons: Coupon[] }) {
   const [items, setItems] = useState(initial);
   const save = useSave();
   const set = (i: number, patch: Partial<Announcement>) => setItems(items.map((a, j) => (j === i ? { ...a, ...patch } : a)));
@@ -16,8 +17,8 @@ export function BannerEditor({ initial }: { initial: Announcement[] }) {
 
   return (
     <div className="space-y-6">
-      <Card title="Preview" description={live.length ? "How the top of the shop looks with the messages switched on." : "Nothing is switched on, so the shop shows no banner."}>
-        <div className="overflow-hidden rounded-2xl ring-1 ring-[color-mix(in_srgb,var(--color-ink)_12%,transparent)]">
+      <Card title="Preview" description={live.length ? "How the offer looks in the shop's header, in the middle of the top row. On phones it shows just the coupon." : "Nothing is switched on, so the shop shows no offer."}>
+        <div className="flex justify-center rounded-2xl p-3 ring-1 ring-[color-mix(in_srgb,var(--color-ink)_12%,transparent)]">
           {live.length ? <AnnouncementBar key={JSON.stringify(live)} initial={live} preview /> : <p className="px-4 py-3 text-sm text-ink/60">No banner</p>}
         </div>
       </Card>
@@ -32,7 +33,13 @@ export function BannerEditor({ initial }: { initial: Announcement[] }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label="Coupon code (optional)"
-                hint="Shows as a button shoppers tap to copy. Create the same code in Shopify → Discounts, or the cart won't accept it."
+                hint={(() => {
+                  const c = coupons.find((x) => x.code === a.code.trim());
+                  if (!a.code.trim()) return "Shows as a button shoppers tap to copy. Use a code from Admin → Coupons.";
+                  if (!c) return `⚠ ${a.code} isn't in Admin → Coupons, so the cart won't accept it. Add it there.`;
+                  if (!couponLive(c)) return `⚠ ${a.code} is switched off or ended in Admin → Coupons.`;
+                  return `✓ Live coupon: ${couponLabel(c)}.`;
+                })()}
               >
                 <input className={`${inputCls} uppercase`} value={a.code} maxLength={30} onChange={(e) => set(i, { code: e.target.value.toUpperCase().replace(/\s/g, "") })} placeholder="PUPI10" />
               </Field>

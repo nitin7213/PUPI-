@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { playPupi, primeSound } from "@/lib/sound";
 import {
   addPack,
   applyDiscountCode,
@@ -84,8 +85,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       closeCart: () => setOpen(false),
       add: async (strips) => {
         const payload = strips.map(({ size, shape, colour }) => ({ size, shape, colour }));
+        primeSound(); // unlock audio while still inside the click
         const ok = await run(() => addPack(payload));
         if (ok) {
+          playPupi();
           setOpen(true);
           track("add_to_cart", { items: [{ item_name: "PUPI", item_variant: `${payload.length} strips`, quantity: 1 }] });
         }

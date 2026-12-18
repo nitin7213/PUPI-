@@ -6,7 +6,7 @@ export type StripChoice = { size: string; shape: ShapeId; colour: string };
 export type Strip = StripChoice & { id: string };
 
 export const sizeOf = (c: StripChoice) => pack.sizes.find((s) => s.id === c.size) ?? pack.sizes[0];
-export const shapeOf = (c: StripChoice) => pack.shapes.find((s) => s.id === c.shape) ?? pack.shapes[0];
+const shapeOf = (c: StripChoice) => pack.shapes.find((s) => s.id === c.shape) ?? pack.shapes[0];
 export const colourOf = (c: StripChoice) => pack.colours.find((s) => s.id === c.colour) ?? pack.colours[0];
 
 export function isValidChoice(c: unknown): c is StripChoice {
@@ -27,7 +27,7 @@ export function soldOutPart(c: StripChoice): string | null {
 
 export const choiceKey = (c: StripChoice) => `${c.size}|${c.shape}|${c.colour}`;
 
-export function choiceFromKey(key: string): StripChoice | null {
+function choiceFromKey(key: string): StripChoice | null {
   const [size, shape, colour] = key.split("|");
   const c = { size, shape, colour };
   return isValidChoice(c) ? c : null;
@@ -86,7 +86,7 @@ export function configPrice(strips: number): Money {
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** The Shopify variant for a pack of this many strips (option "Strips" = 3..12). */
-export function packVariant(product: Product, strips: number): Variant | null {
+function packVariant(product: Product, strips: number): Variant | null {
   return (
     product.variants.find((v) =>
       v.options.some((o) => norm(o.name).startsWith("strip") && parseInt(o.value, 10) === strips),
@@ -94,7 +94,7 @@ export function packVariant(product: Product, strips: number): Variant | null {
   );
 }
 
-export type PackQuote = {
+type PackQuote = {
   variant: Variant | null;
   price: Money | null;
   /** Price before the pack discount: strips x the single-strip price. */

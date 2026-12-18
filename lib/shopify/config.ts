@@ -3,7 +3,7 @@ import { cache } from "react";
 import { getSettings } from "@/lib/settings/server";
 import { decrypt } from "@/lib/server/secrets";
 
-export type ShopifyConfig = {
+type ShopifyConfig = {
   domain: string;
   storefrontToken: string;
   storefrontTokenKind: "private" | "public";

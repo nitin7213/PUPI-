@@ -22,7 +22,7 @@ const key = (purpose: CodePurpose, email: string) => `code:${purpose}:${email}`;
 const hashCode = async (purpose: CodePurpose, email: string, code: string) =>
   createHmac("sha256", await appSecret()).update(`${purpose}:${email}:${code}`).digest("base64url");
 
-export type Issued = { ok: true; code: string; resend: number } | { ok: false; wait: number; reason: "soon" | "hour" };
+type Issued = { ok: true; code: string; resend: number } | { ok: false; wait: number; reason: "soon" | "hour" };
 
 /** Make a new code (the caller sends it). `data` is kept with it until the code is used. */
 export async function issueCode<T>(purpose: CodePurpose, email: string, data: T): Promise<Issued> {
@@ -53,7 +53,7 @@ export async function pendingData<T>(purpose: CodePurpose, email: string): Promi
   return p && p.expires > Date.now() ? p.data : null;
 }
 
-export type Checked<T> = { ok: true; data: T } | { ok: false; message: string };
+type Checked<T> = { ok: true; data: T } | { ok: false; message: string };
 
 /** Check a code. A right code is used up; too many wrong tries cancel it. */
 export async function checkCode<T>(purpose: CodePurpose, email: string, code: string): Promise<Checked<T>> {

@@ -54,19 +54,20 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       >
         Skip to content
       </a>
-      <AnnouncementBar initial={banner} closed={jar.get(BANNER_CLOSED_COOKIE)?.value === bannerSig(banner)} />
       {!launchReady && (
-        <p className="bg-ink px-4 py-2 text-center text-sm text-cream">
-          Preview build. Anything marked with a dashed outline is a placeholder to replace before launch.
+        <p className="flex h-8 items-center justify-center bg-ink px-4 text-center text-xs whitespace-nowrap text-cream sm:text-sm">
+          <span className="sm:hidden">Preview: dashed outlines are placeholders.</span>
+          <span className="hidden sm:inline">Preview build: dashed outlines mark placeholders to replace before launch.</span>
         </p>
       )}
       <PackProvider initial={saved}>
         <CartProvider>
           {/* Patches drift behind everything above the footer. */}
-          {/* At least a screen tall, so short pages (account, policies) keep the footer below the fold instead of jumping up. */}
-          <div className="relative isolate min-h-svh">
+          {/* At least a screen tall, so short pages (account, policies) keep the footer below the fold instead of jumping up.
+              --chrome is the height above the page (header, plus the preview strip before launch), so the hero fits the first screen. */}
+          <div className="relative isolate min-h-svh" style={{ "--chrome": launchReady ? "4rem" : "6rem" } as React.CSSProperties}>
             <FloatingPatches />
-            <Header />
+            <Header offer={<AnnouncementBar initial={banner} closed={jar.get(BANNER_CLOSED_COOKIE)?.value === bannerSig(banner)} />} />
             <main id="main">{children}</main>
           </div>
           <Footer />

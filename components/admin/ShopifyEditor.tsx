@@ -12,6 +12,7 @@ const SCOPES = [
   "read_locations",
   "read_orders",
   "read_customers, write_customers",
+  "read_discounts, write_discounts",
   "read_files, write_files",
   "read_publications, write_publications",
   "write_legal_policies",

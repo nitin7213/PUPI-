@@ -58,7 +58,7 @@ function MediaField({ creator, onChange }: { creator: Creator; onChange: (c: Cre
         ))}
       </div>
       {m.type === "instagram" ? (
-        <Field label="Instagram post or reel link" hint="For example https://www.instagram.com/reel/AbC123/">
+        <Field label="Instagram post or reel link" hint="For example https://www.instagram.com/reel/AbC123/. Instagram shows a still with a play button. For a reel that plays right in the card, upload it as a Video instead.">
           <input className={inputCls} value={m.url} onChange={(e) => onChange({ ...creator, media: { type: "instagram", url: e.target.value } })} placeholder="https://www.instagram.com/reel/…" />
         </Field>
       ) : (
@@ -129,9 +129,6 @@ export function CreatorsEditor({ initial, canUpload }: { initial: Creator[]; can
             </Field>
             <Field label="Handle" hint="For example @ananya">
               <input className={inputCls} value={c.handle} onChange={(e) => setAt(i, { ...c, handle: e.target.value })} />
-            </Field>
-            <Field label="Link to their profile or post (optional)">
-              <input className={inputCls} value={c.url ?? ""} onChange={(e) => setAt(i, { ...c, url: e.target.value })} placeholder="https://" />
             </Field>
             <Field label="Caption (optional)">
               <input className={inputCls} value={c.caption ?? ""} onChange={(e) => setAt(i, { ...c, caption: e.target.value })} />

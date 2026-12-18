@@ -22,7 +22,7 @@ import { policies } from "@/content/policies";
 import { getShopifyConfig } from "@/lib/shopify/config";
 import { shopifyFetch } from "@/lib/shopify/client";
 import * as admin from "@/lib/shopify/admin";
-import type { Announcement, ContentSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
+import type { Announcement, Coupon, ContentSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
 
 export type Result = { ok: boolean; message: string };
 const ok = (message: string): Result => ({ ok: true, message });
@@ -259,7 +259,9 @@ export async function savePack(input: PackSettings): Promise<Result> {
     return { id: `${mm}mm`, mm, label: str(s.label, 20) || `${mm} mm`, name: str(s.name, 20), popular: !!s.popular, enabled: s.enabled !== false, soldOut: !!s.soldOut };
   });
   if (new Set(sizes.map((s) => s.id)).size !== sizes.length) return fail("Two sizes have the same millimetres. Make each size different.");
-  const shapes = SHAPES.map((id) => {
+  // Shapes keep the admin's order (the order they show on the shop); any missing one goes at the end.
+  const order = [...new Set([...(input.shapes ?? []).map((x) => x.id).filter((id) => (SHAPES as readonly string[]).includes(id)), ...SHAPES])] as (typeof SHAPES)[number][];
+  const shapes = order.map((id) => {
     const s = (input.shapes ?? []).find((x) => x.id === id);
     return { id, label: str(s?.label, 20) || id[0].toUpperCase() + id.slice(1), popular: !!s?.popular, enabled: s ? s.enabled !== false : true, soldOut: !!s?.soldOut };
   });
@@ -336,7 +338,7 @@ export async function saveCreators(list: Creator[]): Promise<Result> {
           ? { type: "video", src, poster: m.poster && /^(https:\/\/|\/media\/)/.test(m.poster) ? m.poster : undefined, alt: str(m.alt, 150) }
           : { type: "image", src, alt: str((m as { alt?: string })?.alt, 150) };
     }
-    creators.push({ name, handle: str(c.handle, 40), url: httpsUrl(c.url) || undefined, caption: str(c.caption, 200) || undefined, media });
+    creators.push({ name, handle: str(c.handle, 40), caption: str(c.caption, 200) || undefined, media });
   }
   try {
     const content = (await getSettings()).content;
@@ -351,7 +353,7 @@ export async function saveCreators(list: Creator[]): Promise<Result> {
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
-export type UploadTarget =
+type UploadTarget =
   | { ok: true; mode: "shopify"; url: string; resourceUrl: string; resource: "IMAGE" | "VIDEO"; parameters: { name: string; value: string }[] }
   | { ok: true; mode: "local" }
   | { ok: false; message: string };
@@ -479,10 +481,6 @@ export async function saveStore(input: StoreForm): Promise<Result> {
 }
 
 /** Used by the admin layout to show who is signed in. */
-export async function whoAmI() {
-  return requireAdmin();
-}
-
 /* ================= customers ================= */
 
 export async function saveGoogle(clientId: string, clientSecret: string, remove = false): Promise<Result> {
@@ -516,7 +514,7 @@ export async function removeCustomer(email: string): Promise<Result> {
 
 /* ================= emails (sign-up and password codes) ================= */
 
-export type EmailForm = { provider: "" | "brevo" | "resend"; apiKey: string; fromEmail: string; fromName: string };
+type EmailForm = { provider: "" | "brevo" | "resend"; apiKey: string; fromEmail: string; fromName: string };
 
 export async function saveEmail(input: EmailForm, remove = false): Promise<Result> {
   const g = await guard();
@@ -586,6 +584,45 @@ export async function saveBanner(list: Announcement[]): Promise<Result> {
     refreshSite();
     const live = items.filter((a) => a.active).length;
     return ok(live ? `Published. ${live === 1 ? "The banner is" : `${live} messages are`} live on the shop now.` : "Published. The banner is hidden on the shop.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+/* ================= coupons ================= */
+
+export async function saveCoupons(list: Coupon[]): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const items: Coupon[] = [];
+  for (const [i, c] of (list ?? []).slice(0, 50).entries()) {
+    const code = str(c.code, 30).toUpperCase().replace(/\s/g, "");
+    const n = `Coupon ${i + 1}${code ? ` (${code})` : ""}`;
+    if (!code) return fail(`${n} needs a code.`);
+    if (!/^[A-Z0-9_-]+$/.test(code)) return fail(`${n}: a code can only have letters, numbers, - and _.`);
+    if (items.some((x) => x.code === code)) return fail(`${code} is listed twice.`);
+    const kind = c.kind === "amount" ? "amount" : "percent";
+    const value = Number(c.value);
+    if (!(value > 0) || (kind === "percent" && value > 90) || value > 100000) {
+      return fail(kind === "percent" ? `${n}: the % off must be between 1 and 90.` : `${n}: enter the amount off.`);
+    }
+    const ends = str(c.ends, 10);
+    if (ends && !/^\d{4}-\d{2}-\d{2}$/.test(ends)) return fail(`${n}: pick a valid end date.`);
+    items.push({ code, kind, value: Math.round(value), active: Boolean(c.active), minTotal: Math.max(0, Math.round(Number(c.minTotal) || 0)), ends });
+  }
+  try {
+    const before = (await getSettings()).coupons.items.map((c) => c.code);
+    await saveSection("coupons", { items });
+    refreshSite();
+    const live = items.filter((c) => c.active).length;
+    const saved = `Published. ${live} ${live === 1 ? "coupon works" : "coupons work"} in the cart now.`;
+    if (!(await getShopifyConfig()).adminConfigured) return ok(saved);
+    try {
+      const problems = await admin.syncCoupons(items, before.filter((c) => !items.some((x) => x.code === c)));
+      return problems.length ? fail(`Saved here, but Shopify said: ${problems.join(" ")}`) : ok(`${saved} Shopify's discount codes match.`);
+    } catch (e) {
+      return fail(`Saved here, but couldn't update Shopify: ${errorText(e)}`);
+    }
   } catch (e) {
     return fail(errorText(e));
   }

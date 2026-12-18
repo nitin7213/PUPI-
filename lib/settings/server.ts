@@ -26,6 +26,7 @@ function merge(stored: Stored | null): Settings {
     customers: { ...d.customers, ...s.customers },
     email: { ...d.email, ...s.email },
     banner: { ...d.banner, ...s.banner },
+    coupons: { ...d.coupons, ...s.coupons },
   };
 }
 

@@ -5,15 +5,15 @@ import { pack } from "@/pack.config";
 
 /**
  * Shopify Admin API, used only on the server. Needs a custom app's Admin API
- * token with: read/write products, inventory, files, publications, customers
- * and legal policies; read orders and locations.
+ * token with: read/write products, inventory, files, publications, customers,
+ * discounts and legal policies; read orders and locations.
  */
-export class AdminApiError extends Error {}
+class AdminApiError extends Error {}
 
 type Gql<T> = { data?: T; errors?: { message: string }[] | string };
 type UserErrors = { userErrors: { field?: string[]; message: string }[] };
 
-export async function adminFetch<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+async function adminFetch<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const cfg = await getShopifyConfig();
   if (!cfg.adminConfigured) throw new AdminApiError("Add your Shopify admin key in Admin → Shopify first.");
   let res: Response;
@@ -382,4 +382,60 @@ export async function ordersForEmail(email: string): Promise<CustomerOrder[]> {
     fulfilled: tidy(o.displayFulfillmentStatus),
     url: o.statusPageUrl,
   }));
+}
+
+/* ---------- coupons (Admin → Coupons) as Shopify discount codes ---------- */
+
+type CouponLike = { code: string; kind: "percent" | "amount"; value: number; active: boolean; minTotal: number; ends: string };
+
+const FIND_CODE = `query($code: String!) { codeDiscountNodeByCode(code: $code) { id } }`;
+const CREATE_CODE = `mutation($input: DiscountCodeBasicInput!) {
+  discountCodeBasicCreate(basicCodeDiscount: $input) { codeDiscountNode { id } userErrors { field message } } }`;
+const UPDATE_CODE = `mutation($id: ID!, $input: DiscountCodeBasicInput!) {
+  discountCodeBasicUpdate(id: $id, basicCodeDiscount: $input) { codeDiscountNode { id } userErrors { field message } } }`;
+const DEACTIVATE_CODE = `mutation($id: ID!) { discountCodeDeactivate(id: $id) { userErrors { field message } } }`;
+
+function discountInput(c: CouponLike) {
+  // An inactive coupon ends now; an end date runs to the end of that day (India time).
+  const endsAt = !c.active ? new Date().toISOString() : c.ends ? new Date(`${c.ends}T23:59:59+05:30`).toISOString() : null;
+  return {
+    title: `${c.code} (PUPI website)`,
+    code: c.code,
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    endsAt,
+    customerSelection: { all: true },
+    customerGets: {
+      items: { all: true },
+      value: c.kind === "percent" ? { percentage: Math.min(100, c.value) / 100 } : { discountAmount: { amount: String(c.value), appliesOnEachItem: false } },
+    },
+    minimumRequirement: c.minTotal > 0 ? { subtotal: { greaterThanOrEqualToSubtotal: String(c.minTotal) } } : null,
+    appliesOncePerCustomer: false,
+  };
+}
+
+/**
+ * Makes Shopify's discount codes match Admin → Coupons: creates or updates each
+ * one, and switches off codes that were removed. Needs the read/write discounts
+ * permission on the admin key.
+ */
+export async function syncCoupons(coupons: CouponLike[], removed: string[]) {
+  const problems: string[] = [];
+  for (const c of coupons) {
+    const found = await adminFetch<{ codeDiscountNodeByCode: { id: string } | null }>(FIND_CODE, { code: c.code });
+    const id = found.codeDiscountNodeByCode?.id;
+    const input = discountInput(c);
+    if (!id) {
+      if (!c.active) continue;
+      const r = await adminFetch<{ discountCodeBasicCreate: UserErrors }>(CREATE_CODE, { input });
+      problems.push(...r.discountCodeBasicCreate.userErrors.map((e) => `${c.code}: ${e.message}`));
+    } else {
+      const r = await adminFetch<{ discountCodeBasicUpdate: UserErrors }>(UPDATE_CODE, { id, input });
+      problems.push(...r.discountCodeBasicUpdate.userErrors.map((e) => `${c.code}: ${e.message}`));
+    }
+  }
+  for (const code of removed) {
+    const found = await adminFetch<{ codeDiscountNodeByCode: { id: string } | null }>(FIND_CODE, { code });
+    if (found.codeDiscountNodeByCode) await adminFetch(DEACTIVATE_CODE, { id: found.codeDiscountNodeByCode.id });
+  }
+  return problems;
 }

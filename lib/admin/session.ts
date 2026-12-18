@@ -5,7 +5,7 @@ import { readKey, writeKey } from "@/lib/server/store";
 import { hashPassword, sign, unsign, verifyPassword } from "@/lib/server/secrets";
 import { secureCookies } from "@/lib/server/cookies";
 
-export type AdminUser = { email: string; hash: string; createdAt: string };
+type AdminUser = { email: string; hash: string; createdAt: string };
 
 const COOKIE = "pupi_admin";
 const DAYS = 7;
@@ -103,6 +103,14 @@ export async function countAttempt(scope = "admin") {
   }
   attempts.set(key, t);
 }
+/** Before a wait starts: how many tries are left, and how long the next wait would be. */
+export async function triesLeft(scope = "admin") {
+  const t = attempts.get(await attemptKey(scope));
+  const fails = t && Date.now() - t.last <= 3600_000 ? t.fails : 0;
+  const next = LOCKS_MIN[Math.min(t?.locks ?? 0, LOCKS_MIN.length - 1)];
+  return { left: PER_LOCK - (fails % PER_LOCK), wait: `${next} minutes` };
+}
+
 /** A correct sign-in wipes the slate. */
 export async function clearAttempts(scope = "admin") {
   attempts.delete(await attemptKey(scope));

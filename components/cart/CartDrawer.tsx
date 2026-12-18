@@ -5,6 +5,7 @@ import { useShopper } from "@/components/ConfigProvider";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCart } from "./CartProvider";
+import { SadPimple } from "./SadPimple";
 import { Stepper } from "@/components/ui/Stepper";
 import { formatMoney } from "@/lib/format";
 import { track } from "@/lib/analytics";
@@ -103,16 +104,19 @@ export function CartDrawer() {
 
             {cart?.demo && (
               <p className="mx-6 mb-2 rounded-2xl border border-dashed border-ink/40 px-4 py-3 text-sm leading-snug">
-                Demo cart. Prices are from pack.config.ts. Checkout and discount codes work once a Shopify store is connected.
+                Demo cart: prices and coupons come from the admin. Checkout works once a Shopify store is connected.
               </p>
             )}
 
             <div className="flex-1 overflow-y-auto px-6" aria-busy={pending}>
               {lines.length === 0 ? (
-                <div className="flex h-full flex-col items-start justify-center gap-5 pb-16">
-                  <div className="size-20 rounded-full bg-blush shadow-[inset_0_0_0_10px_var(--color-bubblegum)]" aria-hidden="true" />
-                  <p className="text-xl leading-snug">Your cart is empty. Build a pack to get started.</p>
-                  <a href="/#kit" onClick={closeCart} className="patch-cta patch-cta-solid w-full">
+                <div className="flex h-full flex-col items-center justify-center pb-16 text-center">
+                  <SadPimple className="w-40" />
+                  <p className="display mt-6 text-3xl">Nothing to cover yet.</p>
+                  <p className="mt-2 max-w-xs text-lg leading-snug text-ink/75">
+                    Your cart is empty, and this little one is feeling exposed.
+                  </p>
+                  <a href="/#kit" onClick={closeCart} className="patch-cta patch-cta-solid mt-7 w-full">
                     Build your pack
                   </a>
                 </div>

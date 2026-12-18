@@ -6,14 +6,14 @@ import { BannerEditor } from "@/components/admin/BannerEditor";
 export const metadata: Metadata = { title: "Banner" };
 
 export default async function BannerPage() {
-  const { banner } = await getSettings();
+  const { banner, coupons } = await getSettings();
   return (
     <>
       <PageTitle
-        title="Top banner"
-        intro="The strip across the top of every shop page, for offers and news. After you publish, new visitors see it straight away and pages already open update within about 20 seconds. More than one message? They take turns."
+        title="Offer banner"
+        intro="The offer shown in the middle of the shop's header on every page. It takes no extra room, so nothing moves when a shopper closes it. After you publish, new visitors see it straight away and pages already open update within about 20 seconds. More than one message? They take turns."
       />
-      <BannerEditor initial={banner.items} />
+      <BannerEditor initial={banner.items} coupons={coupons.items} />
     </>
   );
 }

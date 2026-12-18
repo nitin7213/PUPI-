@@ -39,7 +39,8 @@ export type CreatorMedia =
   | { type: "video"; src: string; poster?: string; alt: string }
   | { type: "instagram"; url: string };
 
-export type Creator = { name: string; handle: string; url?: string; caption?: string; media: CreatorMedia };
+/** A creator in "Worn by creators". Shown by name only: the shop never links out to their profiles. */
+export type Creator = { name: string; handle: string; caption?: string; media: CreatorMedia };
 
 export type Faq = { q: string; a: string; draft?: boolean };
 
@@ -78,6 +79,14 @@ export type EmailSettings = { provider: "" | "brevo" | "resend"; apiKey: string;
 export type Announcement = { id: string; text: string; code: string; link: string; active: boolean };
 export type BannerSettings = { items: Announcement[] };
 
+/**
+ * A discount code shoppers type in the cart. `kind` percent: `value` is % off;
+ * amount: `value` is money off the order. `minTotal` is the smallest order it
+ * works on (0 = any); `ends` is the last day (YYYY-MM-DD), or "" for no end.
+ */
+export type Coupon = { code: string; kind: "percent" | "amount"; value: number; active: boolean; minTotal: number; ends: string };
+export type CouponSettings = { items: Coupon[] };
+
 export type Settings = {
   pack: PackSettings;
   content: ContentSettings;
@@ -86,6 +95,7 @@ export type Settings = {
   customers: CustomerSettings;
   email: EmailSettings;
   banner: BannerSettings;
+  coupons: CouponSettings;
 };
 
 /** The part of the settings the browser needs. No secrets. */

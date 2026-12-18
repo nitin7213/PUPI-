@@ -328,3 +328,89 @@ html[data-consent] .floating-actions {
 .no-swell .swell {
   animation: none;
 }
+
+/* The empty-cart pimple: a slow sigh and a tear now and then. */
+@keyframes pimple-sigh {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.02, 0.96);
+  }
+}
+@keyframes pimple-tear {
+  0%,
+  35% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  85% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+.pimple-sigh {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pimple-sigh 4.5s ease-in-out infinite;
+}
+.pimple-tear {
+  animation: pimple-tear 4.5s ease-in infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pimple-sigh,
+  .pimple-tear {
+    animation: none;
+  }
+  .pimple-tear {
+    opacity: 1;
+  }
+}
+
+/* Creators belt: the track holds the cards twice and slides one set's width, forever. */
+@keyframes belt {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.belt {
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+.belt-track {
+  animation: belt var(--belt-duration, 48s) linear infinite;
+}
+.belt:hover .belt-track,
+.belt:focus-within .belt-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .belt {
+    overflow-x: auto;
+  }
+  .belt-track {
+    animation: none;
+  }
+}
+
+/*
+ * Hero: the first screen always shows the wordmark, headline, text and button.
+ * --hero-rest is roughly everything in the hero except the wordmark; the
+ * wordmark (about 3.1 times as wide as it is tall) gets the height that's left.
+ */
+.hero-word {
+  --hero-rest: calc(1.9 * clamp(2.75rem, 7vw, 6rem) + 25.5rem); /* phones: room for the floating cart under the button */
+  max-width: max(16rem, calc((100svh - var(--chrome, 4rem) - var(--hero-rest)) * 3.1));
+}
+@media (min-width: 768px) {
+  .hero-word {
+    --hero-rest: calc(9rem + max(1.9 * clamp(2.75rem, 7vw, 6rem), 10.5rem));
+  }
+}

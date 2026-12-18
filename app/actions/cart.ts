@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { getCommerce, isDemo, loadProduct } from "@/lib/commerce";
+import { getCommerce, loadProduct } from "@/lib/commerce";
 import { isValidChoice, packAttributes, quote, soldOutPart, type StripChoice } from "@/lib/pack";
 import { pack } from "@/pack.config";
 import { secureCookies } from "@/lib/server/cookies";
@@ -13,7 +13,7 @@ const COOKIE = "pupi_cart";
 const MAX_PACKS_PER_LINE = 10;
 
 export type CartResult = { ok: true; cart: Cart | null; notice?: string } | { ok: false; error: string };
-export type CheckoutResult = { ok: true; url: string } | { ok: false; error: string };
+type CheckoutResult = { ok: true; url: string } | { ok: false; error: string };
 
 const FAILED = "That didn't go through. Check your connection and try again.";
 
@@ -107,11 +107,10 @@ export async function setLineQuantity(lineId: string, quantity: number): Promise
   }
 }
 
-/** Apply a discount code. Shopify decides whether it is valid for this cart. */
+/** Apply a discount code. Shopify decides whether it is valid (in the demo cart: Admin → Coupons). */
 export async function applyDiscountCode(rawCode: string): Promise<CartResult> {
   const code = String(rawCode ?? "").trim().toUpperCase().slice(0, 64);
   if (!code) return { ok: false, error: "Enter a code first." };
-  if (await isDemo()) return { ok: false, error: "Discount codes work once a Shopify store is connected." };
   try {
     const commerce = await getCommerce();
     const id = await readId();
@@ -123,8 +122,10 @@ export async function applyDiscountCode(rawCode: string): Promise<CartResult> {
     if (!applied?.applicable) {
       // Don't leave a code that does nothing sitting in the cart.
       const cleaned = await commerce.setDiscountCodes(cart.id, others);
+      await save(cleaned);
       return { ok: true, cart: cleaned, notice: `${code} can't be used on this cart.` };
     }
+    await save(updated); // the demo cart's id holds its code
     return { ok: true, cart: updated, notice: `${code} applied.` };
   } catch (e) {
     console.error("[cart] discount failed:", e);
@@ -133,7 +134,6 @@ export async function applyDiscountCode(rawCode: string): Promise<CartResult> {
 }
 
 export async function removeDiscountCode(code: string): Promise<CartResult> {
-  if (await isDemo()) return { ok: false, error: "Discount codes work once a Shopify store is connected." };
   try {
     const commerce = await getCommerce();
     const id = await readId();
@@ -143,6 +143,7 @@ export async function removeDiscountCode(code: string): Promise<CartResult> {
       cart.id,
       cart.discountCodes.map((d) => d.code).filter((c) => c !== code),
     );
+    await save(updated);
     return { ok: true, cart: updated };
   } catch (e) {
     console.error("[cart] discount remove failed:", e);

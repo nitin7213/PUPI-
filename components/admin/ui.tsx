@@ -82,7 +82,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
   );
 }
 
-export type SaveState = { status: "idle" | "saving" | "done"; result?: Result };
+type SaveState = { status: "idle" | "saving" | "done"; result?: Result };
 
 /** Run a server action and keep its result for display. */
 export function useSave() {
@@ -125,19 +125,24 @@ export function SaveBar({ state, onSave, label = "Save changes", disabled }: { s
   );
 }
 
-/** Up, down and remove buttons for one row in a list. */
-export function RowControls({ index, count, onMove, onRemove, label }: { index: number; count: number; onMove: (to: number) => void; onRemove: () => void; label: string }) {
+/** Move up, move down and (optionally) remove, for one row in a list. The order is the order on the shop. */
+export function RowControls({ index, count, onMove, onRemove, label }: { index: number; count: number; onMove: (to: number) => void; onRemove?: () => void; label: string }) {
   return (
-    <div className="flex gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 grid size-8 place-items-center rounded-full bg-ink text-xs font-bold text-cream" title={`Shown ${index + 1} of ${count} on the shop`}>
+        {index + 1}
+      </span>
       <button type="button" className={smallBtn} disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`Move ${label} up`}>
-        ↑
+        ↑ Up
       </button>
       <button type="button" className={smallBtn} disabled={index === count - 1} onClick={() => onMove(index + 1)} aria-label={`Move ${label} down`}>
-        ↓
+        ↓ Down
       </button>
-      <button type="button" className={smallBtn} onClick={onRemove} aria-label={`Remove ${label}`}>
-        Remove
-      </button>
+      {onRemove && (
+        <button type="button" className={smallBtn} onClick={onRemove} aria-label={`Remove ${label}`}>
+          Remove
+        </button>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { usePack } from "@/components/pack/PackProvider";
 import { createStage, loadThree } from "@/components/patch/kit";
 import { colourOf } from "@/lib/pack";
 import { ShapeIcon } from "@/components/patch/ShapeIcon";
+
 import type { ShapeId } from "@/pack.config";
 
 type Look = { shape: ShapeId; colour: string; sheen: string; glass: boolean };

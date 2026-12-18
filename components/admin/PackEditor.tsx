@@ -121,7 +121,7 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
         )}
       </Card>
 
-      <Card title="Sizes" description="Patch sizes customers can pick. “In stock” off shows it greyed out as Out of stock; “Shown” off hides it completely.">
+      <Card title="Sizes" description="Patch sizes customers can pick, in the order they show on the shop (Up and Down to reorder). “In stock” off shows it greyed out as Out of stock; “Shown” off hides it completely.">
         <ul className="space-y-3">
           {p.sizes.map((s, i) => (
             <li key={i} className="grid gap-3 rounded-2xl p-3 ring-1 ring-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] sm:grid-cols-[6rem_1fr_1fr_auto]">
@@ -150,7 +150,7 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
         </button>
       </Card>
 
-      <Card title="Shapes" description="The four patch shapes. Mark one out of stock, or hide any your manufacturer doesn't make.">
+      <Card title="Shapes" description="The four patch shapes, in the order they show on the shop: use Up and Down to reorder. Mark one out of stock, or hide any your manufacturer doesn't make.">
         <ul className="grid gap-3 sm:grid-cols-2">
           {p.shapes.map((s, i) => (
             <li key={s.id} className="flex items-center gap-4 rounded-2xl p-3 ring-1 ring-[color-mix(in_srgb,var(--color-ink)_10%,transparent)]">
@@ -162,13 +162,14 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
                   <Toggle checked={!s.soldOut} onChange={(v) => set({ shapes: p.shapes.map((x, j) => (j === i ? { ...x, soldOut: !v } : x)) })} label="In stock" />
                   <Toggle checked={!!s.popular} onChange={(v) => set({ shapes: p.shapes.map((x, j) => (j === i ? { ...x, popular: v } : x)) })} label="Badge" />
                 </div>
+                <RowControls index={i} count={p.shapes.length} label={s.label} onMove={(to) => set({ shapes: move(p.shapes, i, to) })} />
               </div>
             </li>
           ))}
         </ul>
       </Card>
 
-      <Card title="Colours" description="Each colour also recolours the whole site while a customer designs with it. Out-of-stock colours show greyed out.">
+      <Card title="Colours" description="In the order they show on the shop (Up and Down to reorder). Each colour also recolours the whole site while a customer designs with it. Out-of-stock colours show greyed out.">
         <ul className="space-y-3">
           {p.colours.map((c, i) => (
             <li key={i} className="grid gap-3 rounded-2xl p-3 ring-1 ring-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] sm:grid-cols-[auto_1fr_2fr]">
