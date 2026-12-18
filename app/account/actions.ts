@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { loginAllowed, validEmail } from "@/lib/admin/session";
+import { countAttempt, loginAllowed, validEmail } from "@/lib/admin/session";
 import { checkPassword, createCustomer, currentCustomer, deleteCustomer, endCustomerSession, findCustomer, normalise, setPassword, startCustomerSession, updateCustomer } from "@/lib/customers";
 import { getShopifyConfig } from "@/lib/shopify/config";
 import { createShopifyCustomer } from "@/lib/shopify/admin";
@@ -42,6 +42,7 @@ async function canSend() {
 /** Make a code and email it. In test mode without email, the code comes back to show on screen. */
 async function sendCode<T>(purpose: CodePurpose, email: string, data: T, name?: string): Promise<CodeSent | Fail> {
   const issued = await issueCode(purpose, email, data);
+  if (issued.ok) await countAttempt("code");
   if (!issued.ok) {
     return issued.reason === "soon"
       ? { ok: true, email, resendIn: issued.wait, message: `We sent a code to ${email} a moment ago. Use that one, or send a new one in ${issued.wait} seconds.` }
@@ -85,7 +86,10 @@ export async function finishSignUp(emailIn: string, code: string): Promise<Fail>
   if (!(await loginAllowed("customer"))) return fail(TOO_MANY);
   const email = normalise(emailIn);
   const checked = await checkCode<SignupData>("signup", email, code);
-  if (!checked.ok) return fail(checked.message);
+  if (!checked.ok) {
+    await countAttempt("customer");
+    return fail(checked.message);
+  }
   if (await findCustomer(email)) return fail("There's already an account with that email. Sign in instead.");
   try {
     const c = await createCustomer({ email, name: checked.data.name, hash: checked.data.hash, marketing: checked.data.marketing });
@@ -116,6 +120,7 @@ export async function signIn(form: FormData): Promise<Fail> {
   const email = String(form.get("email") ?? "");
   const c = await checkPassword(email, String(form.get("password") ?? ""));
   if (!c) {
+    await countAttempt("customer");
     const existing = await findCustomer(email);
     if (existing && !existing.hash) return fail("That email signs in with Google. Use “Continue with Google”.");
     return fail("That email and password don't match.");
@@ -153,7 +158,10 @@ export async function finishReset(emailIn: string, form: FormData): Promise<Fail
   const password = String(form.get("password") ?? "");
   if (!passwordOk(password)) return fail(WEAK);
   const checked = await checkCode<null>("reset", email, String(form.get("code") ?? ""));
-  if (!checked.ok) return fail(checked.message);
+  if (!checked.ok) {
+    await countAttempt("customer");
+    return fail(checked.message);
+  }
   const c = await findCustomer(email);
   if (!c) return fail("That code has expired. Send a new one.");
   await setPassword(c, password);

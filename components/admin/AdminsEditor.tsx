@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { addAdmin, changePassword, removeAdmin } from "@/app/admin/actions";
 import { Card, Field, inputCls, primaryBtn, smallBtn, Status, useSave } from "./ui";
 
@@ -42,7 +43,7 @@ export function AdminsEditor({ admins, me }: { admins: { email: string; createdA
             <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Password" hint="At least 10 characters.">
-            <input className={inputCls} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput className={inputCls} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -67,10 +68,10 @@ export function AdminsEditor({ admins, me }: { admins: { email: string; createdA
       <Card title="Change your password">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Current password">
-            <input className={inputCls} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <PasswordInput className={inputCls} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </Field>
           <Field label="New password" hint="At least 10 characters.">
-            <input className={inputCls} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+            <PasswordInput className={inputCls} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
           </Field>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-4">

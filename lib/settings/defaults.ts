@@ -31,4 +31,5 @@ export const defaultSettings: Settings = {
   },
   customers: { googleClientId: "", googleClientSecret: "" },
   email: { provider: "", apiKey: "", fromEmail: "", fromName: "PUPI" },
+  banner: { items: [{ id: "pupi10", text: "Use coupon PUPI10 for 10% off your pack", code: "PUPI10", link: "", active: true }] },
 };

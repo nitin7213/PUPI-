@@ -25,6 +25,7 @@ function merge(stored: Stored | null): Settings {
     shopify: { ...d.shopify, ...s.shopify },
     customers: { ...d.customers, ...s.customers },
     email: { ...d.email, ...s.email },
+    banner: { ...d.banner, ...s.banner },
   };
 }
 
@@ -54,4 +55,9 @@ export async function saveSection<K extends keyof Settings>(section: K, value: S
   applyPack(settings.pack);
   applySite(settings.site, settings.content);
   return settings;
+}
+
+/** The banner messages the shop shows: the ones switched on, in order. */
+export function publicBanner(settings: Settings) {
+  return settings.banner.items.filter((a) => a.active && a.text.trim()).map(({ id, text, code, link }) => ({ id, text, code, link }));
 }

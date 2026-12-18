@@ -74,6 +74,10 @@ export type CustomerSettings = { googleClientId: string; googleClientSecret: str
 /** How the site sends emails (sign-up and password codes). The API key is stored encrypted. */
 export type EmailSettings = { provider: "" | "brevo" | "resend"; apiKey: string; fromEmail: string; fromName: string };
 
+/** One message in the strip across the top of the shop. `code` shows as a tap-to-copy coupon. */
+export type Announcement = { id: string; text: string; code: string; link: string; active: boolean };
+export type BannerSettings = { items: Announcement[] };
+
 export type Settings = {
   pack: PackSettings;
   content: ContentSettings;
@@ -81,9 +85,12 @@ export type Settings = {
   shopify: ShopifySettings;
   customers: CustomerSettings;
   email: EmailSettings;
+  banner: BannerSettings;
 };
 
 /** The part of the settings the browser needs. No secrets. */
 /** `shopper` is the signed-in customer (first name and email), or null. */
 export type Shopper = { name: string; email: string };
 export type PublicConfig = { pack: PackSettings; launchReady: boolean; shopper?: Shopper | null };
+/** What the shop shows of the banner: only the messages switched on. */
+export type PublicAnnouncement = Pick<Announcement, "id" | "text" | "code" | "link">;

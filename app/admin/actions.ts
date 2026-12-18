@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   addAdminUser,
   checkLogin,
+  countAttempt,
   currentAdmin,
   endSession,
   getAdmins,
@@ -24,7 +25,7 @@ import { policies } from "@/content/policies";
 import { getShopifyConfig } from "@/lib/shopify/config";
 import { shopifyFetch } from "@/lib/shopify/client";
 import * as admin from "@/lib/shopify/admin";
-import type { ContentSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
+import type { Announcement, ContentSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
 
 export type Result = { ok: boolean; message: string };
 const ok = (message: string): Result => ({ ok: true, message });
@@ -78,7 +79,10 @@ export async function setupAction(_: Result | null, form: FormData): Promise<Res
 export async function loginAction(_: Result | null, form: FormData): Promise<Result> {
   if (!(await loginAllowed())) return fail("Too many tries. Wait 15 minutes and try again.");
   const email = str(form.get("email"));
-  if (!(await checkLogin(email, String(form.get("password") ?? "")))) return fail("That email and password don't match.");
+  if (!(await checkLogin(email, String(form.get("password") ?? "")))) {
+    await countAttempt();
+    return fail("That email and password don't match.");
+  }
   await startSession(email);
   redirect("/admin");
 }
@@ -571,6 +575,31 @@ export async function sendTestEmail(): Promise<Result> {
       html: "<p>This is a test from your PUPI admin. Sign-up and password codes will be sent like this.</p>",
     });
     return ok(`Sent to ${to}. If it isn't in your inbox in a minute, check spam.`);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+/* ================= top banner ================= */
+
+export async function saveBanner(list: Announcement[]): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const items: Announcement[] = [];
+  for (const [i, a] of (list ?? []).slice(0, 10).entries()) {
+    const text = str(a.text, 160);
+    const code = str(a.code, 30).toUpperCase();
+    const link = str(a.link, 300);
+    if (!text) return fail(`Message ${i + 1} is empty. Write it or remove it.`);
+    if (code && !/^[A-Z0-9_-]+$/.test(code)) return fail(`Message ${i + 1}: a coupon code can only have letters, numbers, - and _.`);
+    if (link && !/^(https:\/\/|\/)/.test(link)) return fail(`Message ${i + 1}: the link must start with https:// or / (a page on this site).`);
+    items.push({ id: str(a.id, 40) || Math.random().toString(36).slice(2, 10), text, code, link, active: Boolean(a.active) });
+  }
+  try {
+    await saveSection("banner", { items });
+    refreshSite();
+    const live = items.filter((a) => a.active).length;
+    return ok(live ? `Published. ${live === 1 ? "The banner is" : `${live} messages are`} live on the shop now.` : "Published. The banner is hidden on the shop.");
   } catch (e) {
     return fail(errorText(e));
   }

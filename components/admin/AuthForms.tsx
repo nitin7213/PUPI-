@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { loginAction, setupAction } from "@/app/admin/actions";
 import { Field, inputCls, primaryBtn } from "./ui";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 function Message({ state }: { state: { ok: boolean; message: string } | null }) {
   if (!state) return null;
@@ -23,7 +24,7 @@ export function LoginForm() {
         <input name="email" type="email" autoComplete="username" required className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
       <Field label="Password">
-        <input name="password" type="password" autoComplete="current-password" required className={inputCls} />
+        <PasswordInput name="password" autoComplete="current-password" required className={inputCls} />
       </Field>
       <Message state={state} />
       <button className={`${primaryBtn} w-full`} disabled={pending}>
@@ -42,14 +43,14 @@ export function SetupForm({ needsKey }: { needsKey: boolean }) {
         <input name="email" type="email" autoComplete="username" required className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
       <Field label="Password" hint="At least 10 characters.">
-        <input name="password" type="password" autoComplete="new-password" minLength={10} required className={inputCls} />
+        <PasswordInput name="password" autoComplete="new-password" minLength={10} required className={inputCls} />
       </Field>
       <Field label="Password again">
-        <input name="confirm" type="password" autoComplete="new-password" minLength={10} required className={inputCls} />
+        <PasswordInput name="confirm" autoComplete="new-password" minLength={10} required className={inputCls} />
       </Field>
       {needsKey && (
         <Field label="Setup key" hint="The APP_SECRET value from your hosting settings. It proves you own this site.">
-          <input name="setupKey" type="password" autoComplete="off" required className={inputCls} />
+          <PasswordInput name="setupKey" autoComplete="off" required className={inputCls} />
         </Field>
       )}
       <Message state={state} />

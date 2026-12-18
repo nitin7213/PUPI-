@@ -69,18 +69,26 @@ export async function requireAdmin(): Promise<string> {
   return email;
 }
 
-/* Best-effort brake on password guessing: 8 tries per 15 minutes per address. */
+/*
+ * Best-effort brake on guessing: 8 wrong tries per 15 minutes per address.
+ * Only failures count (and code emails sent), so signing in correctly never locks anyone out.
+ */
 const attempts = new Map<string, { count: number; until: number }>();
-export async function loginAllowed(scope = "admin"): Promise<boolean> {
+async function attemptKey(scope: string) {
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
+  return `${scope}:${ip}`;
+}
+/** Is this address still allowed to try? Doesn't count anything by itself. */
+export async function loginAllowed(scope = "admin"): Promise<boolean> {
+  const entry = attempts.get(await attemptKey(scope));
+  return !entry || entry.until < Date.now() || entry.count < 8;
+}
+/** Count one wrong try (or one code email sent). */
+export async function countAttempt(scope = "admin") {
+  const key = await attemptKey(scope);
   const now = Date.now();
-  const key = `${scope}:${ip}`;
   const entry = attempts.get(key);
-  if (!entry || entry.until < now) {
-    attempts.set(key, { count: 1, until: now + 15 * 60 * 1000 });
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= 8;
+  if (!entry || entry.until < now) attempts.set(key, { count: 1, until: now + 15 * 60 * 1000 });
+  else entry.count += 1;
 }

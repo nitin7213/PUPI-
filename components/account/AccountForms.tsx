@@ -4,6 +4,7 @@ import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { finishReset, finishSignUp, resendCode, signIn, startReset, startSignUp, type CodeSent, type Fail } from "@/app/account/actions";
 import { PASSWORD_RULES, passwordOk } from "@/lib/password";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 const input =
   "h-12 w-full rounded-2xl bg-cream px-4 text-base outline-none shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_22%,transparent)] focus:shadow-[inset_0_0_0_2px_var(--color-ink)]";
@@ -39,29 +40,22 @@ function Alert({ text }: { text: string | null }) {
 /** Password box with show/hide and a live checklist of the rules. */
 function NewPassword({ value, onChange, label = "Password" }: { value: string; onChange: (v: string) => void; label?: string }) {
   const id = useId();
-  const [show, setShow] = useState(false);
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
       </label>
-      <div className="relative">
-        <input
-          id={id}
-          name="password"
-          type={show ? "text" : "password"}
-          autoComplete="new-password"
-          required
-          maxLength={200}
-          className={`${input} pr-20`}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-describedby={`${id}-rules`}
-        />
-        <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-2 my-auto h-9 cursor-pointer rounded-xl px-3 text-sm font-semibold hover:bg-blush">
-          {show ? "Hide" : "Show"}
-        </button>
-      </div>
+      <PasswordInput
+        id={id}
+        name="password"
+        autoComplete="new-password"
+        required
+        maxLength={200}
+        className={input}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby={`${id}-rules`}
+      />
       <ul id={`${id}-rules`} className="mt-2 grid gap-1 text-sm">
         {PASSWORD_RULES.map((r) => {
           const met = r.test(value);
@@ -218,7 +212,7 @@ export function AccountForms({ google, initialTab = "signin" }: { google: boolea
                   Forgot password?
                 </button>
               </span>
-              <input name="password" type="password" autoComplete="current-password" required className={input} />
+              <PasswordInput name="password" autoComplete="current-password" required className={input} />
             </label>
             <Alert text={error} />
             <button className="patch-cta patch-cta-solid w-full" disabled={busy}>

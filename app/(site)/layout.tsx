@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { colourOf } from "@/lib/pack";
 import { decodePack, PACK_COOKIE } from "@/lib/pack-cookie";
 import { currentCustomer } from "@/lib/customers";
-import { getSettings } from "@/lib/settings/server";
+import { getSettings, publicBanner } from "@/lib/settings/server";
+import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { ConfigProvider } from "@/components/ConfigProvider";
 import { PackProvider } from "@/components/pack/PackProvider";
 import { CartProvider } from "@/components/cart/CartProvider";
@@ -49,6 +50,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       >
         Skip to content
       </a>
+      <AnnouncementBar initial={publicBanner(settings)} />
       {!launchReady && (
         <p className="bg-ink px-4 py-2 text-center text-sm text-cream">
           Preview build. Anything marked with a dashed outline is a placeholder to replace before launch.

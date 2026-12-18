@@ -49,8 +49,9 @@ Sales detail, refunds, shipping labels and customer records stay in Shopify's ow
 1. Push this folder to a GitHub repository and import it at vercel.com.
 2. In the Vercel project, open **Storage** and add **Upstash Redis**. This is where the admin saves everything.
 3. In **Settings → Environment Variables**, add `APP_SECRET` (a random value of 32+ characters; a password manager can make one) and `NEXT_PUBLIC_SITE_URL` (your web address).
-4. Deploy. Open `your-address/admin`, enter `APP_SECRET` as the setup key, and create your account.
-5. Follow the Overview checklist: connect Shopify, create the product, write policies, add contact details, then switch the shop live.
+4. Redeploy (Deployments → ⋯ → Redeploy) so the site picks these up.
+5. Either start fresh: open `your-address/admin`, enter `APP_SECRET` as the setup key, and create your account. Or bring over what you set up on your computer (admins, test accounts, banner, everything from /admin): set `APP_SECRET` to the value in your `.data/app-secret` file (so saved API keys keep working), put the database's `KV_REST_API_URL` and `KV_REST_API_TOKEN` in a `.env.local` file in the project (Storage → the database → ".env.local" tab), then run `npm run copy-data`.
+6. Follow the Overview checklist: connect Shopify, create the product, write policies, add contact details, then switch the shop live.
 
 ## Connecting Shopify
 
@@ -78,6 +79,10 @@ Codes work for 10 minutes and 5 tries; a new one can be sent after a minute, up 
 Accounts are kept with the site's other data (the `.data` folder on your computer, Redis when hosted), with passwords stored hashed.
 
 **Addresses:** Shopify's checkout asks for the delivery address and keeps it on the order and the Shopify customer record. Shoppers who use Shop Pay at checkout get their addresses remembered by Shop Pay. The site's own account page doesn't store addresses.
+
+### Top banner
+
+The strip across the top of the shop (Admin → Banner). Each message can have a coupon code, shown as a tap-to-copy button, and a link. Switch messages on or off, reorder them, then Publish: new visitors see it at once and open pages update within about 20 seconds. A coupon code only works in the cart once the same code exists in Shopify → Discounts.
 
 ### Cookies
 
