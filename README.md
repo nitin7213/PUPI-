@@ -27,7 +27,7 @@ Open http://localhost:3000 for the shop and **http://localhost:3000/admin** for 
 
 ## The admin (/admin)
 
-Everything about the shop is run from the admin, without touching code:
+Everything about the shop is run from the admin, without touching code. Admins sign in from the shop's normal sign-in page (the person icon, or `/account`) and land in the admin; there's no separate admin login page. While signed in, the shop's header shows an "Admin" button, and every admin page has a Sign out button at the top. After 5 wrong passwords, sign-in pauses for 2 minutes, then 5, 10 and 15 after each further 5; a correct sign-in resets it.
 
 | Page | What you do there |
 | --- | --- |

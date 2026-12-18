@@ -69,5 +69,5 @@ export async function GET(request: Request) {
       console.error("[account] Shopify customer sync failed:", e);
     }
   }
-  redirect(isNew ? "/account?welcome=1" : "/account");
+  redirect("/");
 }

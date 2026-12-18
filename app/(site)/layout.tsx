@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { colourOf } from "@/lib/pack";
 import { decodePack, PACK_COOKIE } from "@/lib/pack-cookie";
 import { currentCustomer } from "@/lib/customers";
+import { currentAdmin } from "@/lib/admin/session";
 import { getSettings, publicBanner } from "@/lib/settings/server";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { BANNER_CLOSED_COOKIE, bannerSig } from "@/lib/banner";
@@ -39,10 +40,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const active = saved?.strips.find((s) => s.id === saved.activeId);
   const theme = active ? colourOf(active).theme : null;
   const customer = await currentCustomer().catch(() => null);
+  const admin = await currentAdmin().catch(() => null);
   const shopper = customer ? { name: customer.name.split(/\s+/)[0] || customer.email.split("@")[0], email: customer.email } : null;
 
   return (
-    <ConfigProvider config={{ pack: settings.pack, launchReady, shopper }}>
+    <ConfigProvider config={{ pack: settings.pack, launchReady, shopper, admin }}>
       {theme && (
         <style>{`:root{--pack-blush:${theme.blush};--pack-bubblegum:${theme.bubblegum};--pack-rose:${theme.rose}}`}</style>
       )}

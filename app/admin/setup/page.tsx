@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Set up" };
 
 /** First run: whoever sets up the site creates the first admin account. */
 export default async function SetupPage() {
-  if ((await getAdmins()).length) redirect("/admin/login");
+  if ((await getAdmins()).length) redirect("/account");
   const hosted = storeKind === "redis" || Boolean(process.env.VERCEL);
   const secretMissing = hosted && !(process.env.APP_SECRET && process.env.APP_SECRET.length >= 32);
   return (

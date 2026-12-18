@@ -4,12 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   addAdminUser,
-  checkLogin,
-  countAttempt,
   currentAdmin,
   endSession,
   getAdmins,
-  loginAllowed,
   normaliseEmail,
   requireAdmin,
   saveAdmins,
@@ -76,20 +73,9 @@ export async function setupAction(_: Result | null, form: FormData): Promise<Res
   redirect("/admin");
 }
 
-export async function loginAction(_: Result | null, form: FormData): Promise<Result> {
-  if (!(await loginAllowed())) return fail("Too many tries. Wait 15 minutes and try again.");
-  const email = str(form.get("email"));
-  if (!(await checkLogin(email, String(form.get("password") ?? "")))) {
-    await countAttempt();
-    return fail("That email and password don't match.");
-  }
-  await startSession(email);
-  redirect("/admin");
-}
-
+/** Sign the admin out. The page then goes to the shop (replacing history, so Back doesn't reopen the admin). */
 export async function logoutAction() {
   await endSession();
-  redirect("/admin/login");
 }
 
 export async function addAdmin(email: string, password: string): Promise<Result> {

@@ -91,6 +91,7 @@ export type Settings = {
 /** The part of the settings the browser needs. No secrets. */
 /** `shopper` is the signed-in customer (first name and email), or null. */
 export type Shopper = { name: string; email: string };
-export type PublicConfig = { pack: PackSettings; launchReady: boolean; shopper?: Shopper | null };
+/** `admin` is the signed-in admin's email, or null. */
+export type PublicConfig = { pack: PackSettings; launchReady: boolean; shopper?: Shopper | null; admin?: string | null };
 /** What the shop shows of the banner: only the messages switched on. */
 export type PublicAnnouncement = Pick<Announcement, "id" | "text" | "code" | "link">;

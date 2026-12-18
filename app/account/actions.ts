@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { countAttempt, loginAllowed, validEmail } from "@/lib/admin/session";
+import { checkLogin, clearAttempts, countAttempt, loginAllowed, startSession, validEmail, waitText } from "@/lib/admin/session";
 import { checkPassword, createCustomer, currentCustomer, deleteCustomer, endCustomerSession, findCustomer, normalise, setPassword, startCustomerSession, updateCustomer } from "@/lib/customers";
 import { getShopifyConfig } from "@/lib/shopify/config";
 import { createShopifyCustomer } from "@/lib/shopify/admin";
@@ -16,7 +16,8 @@ export type Fail = { ok: false; message: string };
 export type CodeSent = { ok: true; email: string; resendIn: number; message: string; testCode?: string };
 
 const fail = (message: string): Fail => ({ ok: false, message });
-const TOO_MANY = "Too many tries. Wait 15 minutes and try again.";
+const tooMany = async (scope: string) =>
+  scope === "code" ? `That's a lot of codes. Try again in ${await waitText(scope)}.` : `Too many wrong tries. Try again in ${await waitText(scope)}.`;
 const WEAK = "Your password needs at least 8 characters, with a capital letter, a small letter, a number and a special character.";
 
 type SignupData = { name: string; hash: string; marketing: boolean };
@@ -67,7 +68,7 @@ async function sendCode<T>(purpose: CodePurpose, email: string, data: T, name?: 
 export async function startSignUp(form: FormData): Promise<CodeSent | Fail> {
   if (!storeWritable) return fail("Accounts aren't available right now. You can still check out as a guest.");
   if (!(await canSend())) return fail("Creating an account by email isn't available yet. You can still check out as a guest.");
-  if (!(await loginAllowed("code"))) return fail(TOO_MANY);
+  if (!(await loginAllowed("code"))) return fail(await tooMany("code"));
   const email = normalise(String(form.get("email") ?? ""));
   const name = String(form.get("name") ?? "").trim().slice(0, 80);
   const password = String(form.get("password") ?? "");
@@ -83,27 +84,29 @@ export async function startSignUp(form: FormData): Promise<CodeSent | Fail> {
 }
 
 export async function finishSignUp(emailIn: string, code: string): Promise<Fail> {
-  if (!(await loginAllowed("customer"))) return fail(TOO_MANY);
+  if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
   const email = normalise(emailIn);
   const checked = await checkCode<SignupData>("signup", email, code);
   if (!checked.ok) {
     await countAttempt("customer");
+    if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
     return fail(checked.message);
   }
   if (await findCustomer(email)) return fail("There's already an account with that email. Sign in instead.");
   try {
+    await clearAttempts("customer");
     const c = await createCustomer({ email, name: checked.data.name, hash: checked.data.hash, marketing: checked.data.marketing });
     await startCustomerSession(c);
   } catch {
     return fail("Couldn't create your account. Try again.");
   }
   await syncToShopify(email);
-  redirect("/account?welcome=1");
+  redirect("/"); // new shoppers land on the shop, greeted by name
 }
 
 /** Send another code for a sign-up or reset already started. */
 export async function resendCode(purpose: CodePurpose, emailIn: string): Promise<CodeSent | Fail> {
-  if (!(await loginAllowed("code"))) return fail(TOO_MANY);
+  if (!(await loginAllowed("code"))) return fail(await tooMany("code"));
   const email = normalise(emailIn);
   if (purpose === "signup") {
     const data = await pendingData<SignupData>("signup", email);
@@ -116,17 +119,26 @@ export async function resendCode(purpose: CodePurpose, emailIn: string): Promise
 /* ---- sign in and out ---- */
 
 export async function signIn(form: FormData): Promise<Fail> {
-  if (!(await loginAllowed("customer"))) return fail(TOO_MANY);
+  if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
   const email = String(form.get("email") ?? "");
-  const c = await checkPassword(email, String(form.get("password") ?? ""));
+  const password = String(form.get("password") ?? "");
+  const c = await checkPassword(email, password);
   if (!c) {
+    // An admin who signs in here goes to the admin portal (only with the right password, so nothing is revealed).
+    if (await checkLogin(email, password)) {
+      await clearAttempts("customer");
+      await startSession(email);
+      redirect("/admin");
+    }
     await countAttempt("customer");
+    if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
     const existing = await findCustomer(email);
     if (existing && !existing.hash) return fail("That email signs in with Google. Use “Continue with Google”.");
     return fail("That email and password don't match.");
   }
+  await clearAttempts("customer");
   await startCustomerSession(c);
-  redirect("/account");
+  redirect("/");
 }
 
 export async function signOutAction() {
@@ -146,27 +158,29 @@ async function startResetFor(email: string): Promise<CodeSent | Fail> {
 
 export async function startReset(form: FormData): Promise<CodeSent | Fail> {
   if (!(await canSend())) return fail("Password reset isn't available yet. Contact us and we'll help.");
-  if (!(await loginAllowed("code"))) return fail(TOO_MANY);
+  if (!(await loginAllowed("code"))) return fail(await tooMany("code"));
   const email = normalise(String(form.get("email") ?? ""));
   if (!validEmail(email)) return fail("Enter a valid email address.");
   return startResetFor(email);
 }
 
 export async function finishReset(emailIn: string, form: FormData): Promise<Fail> {
-  if (!(await loginAllowed("customer"))) return fail(TOO_MANY);
+  if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
   const email = normalise(emailIn);
   const password = String(form.get("password") ?? "");
   if (!passwordOk(password)) return fail(WEAK);
   const checked = await checkCode<null>("reset", email, String(form.get("code") ?? ""));
   if (!checked.ok) {
     await countAttempt("customer");
+    if (!(await loginAllowed("customer"))) return fail(await tooMany("customer"));
     return fail(checked.message);
   }
   const c = await findCustomer(email);
   if (!c) return fail("That code has expired. Send a new one.");
+  await clearAttempts("customer");
   await setPassword(c, password);
   await startCustomerSession((await findCustomer(email))!);
-  redirect("/account?reset=1");
+  redirect("/");
 }
 
 /* ---- account settings ---- */

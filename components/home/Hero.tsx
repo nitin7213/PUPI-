@@ -1,5 +1,5 @@
 import { site } from "@/site.config";
-import { Wordmark } from "@/components/ui/Wordmark";
+import { HeroWord } from "./HeroWord";
 import { PatchCanvas } from "./PatchCanvas";
 
 export function Hero() {
@@ -7,7 +7,7 @@ export function Hero() {
     <section className="relative overflow-hidden">
       <div className="wrap relative flex min-h-[calc(100svh-4rem)] flex-col justify-between gap-10 pt-20 pb-10 sm:pt-8 md:pb-14">
         <div className="relative">
-          <Wordmark className="w-full" />
+          <HeroWord />
           {/* The patch floats over the name; the letters read through it. */}
           <div className="absolute top-1/2 left-[54%] w-[clamp(300px,46vw,640px)] -translate-x-1/2 -translate-y-[40%] sm:-translate-y-[46%]">
             <PatchCanvas />

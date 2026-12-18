@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { logoutAction } from "@/app/admin/actions";
 
 const links = [
   { href: "/admin", label: "Overview" },
@@ -51,15 +50,6 @@ export function AdminNav({ email }: { email: string }) {
             );
           })}
         </ul>
-        <div className="mt-6 space-y-2 border-t border-[color-mix(in_srgb,var(--color-ink)_12%,transparent)] px-3 pt-4 text-sm">
-          <a href="/" target="_blank" className="block font-semibold underline underline-offset-4">
-            View the shop
-          </a>
-          <p className="truncate text-ink/60">{email}</p>
-          <form action={logoutAction}>
-            <button className="cursor-pointer font-semibold underline underline-offset-4">Sign out</button>
-          </form>
-        </div>
       </nav>
     </aside>
   );

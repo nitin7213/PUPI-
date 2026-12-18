@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
 import { ThemePatch } from "@/components/ThemePatch";
-import { useShopper } from "@/components/ConfigProvider";
+import { useAdmin, useShopper } from "@/components/ConfigProvider";
 
 /**
  * No navigation bar: the page runs hero, pack builder, creators, questions.
@@ -15,6 +15,7 @@ import { useShopper } from "@/components/ConfigProvider";
 export function Header() {
   const { count, openCart } = useCart();
   const shopper = useShopper();
+  const admin = useAdmin();
   const row = useRef<HTMLElement>(null);
   const [scrolledPast, setScrolledPast] = useState(false);
   const label = `Open cart, ${count} ${count === 1 ? "item" : "items"}`;
@@ -37,6 +38,11 @@ export function Header() {
           <ThemePatch className="hover:bg-blush" />
         </div>
         <div className="-mr-2 flex items-center gap-1">
+          {admin && (
+            <Link href="/admin" className="flex h-9 items-center rounded-full bg-ink px-3.5 text-sm font-semibold text-cream hover:opacity-90" title={`Signed in as ${admin}`}>
+              Admin
+            </Link>
+          )}
           <Link
             href="/account"
             className={`flex h-11 items-center gap-2 rounded-full hover:bg-blush ${shopper ? "px-3" : "w-11 justify-center"}`}

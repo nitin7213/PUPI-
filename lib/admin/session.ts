@@ -62,33 +62,56 @@ export async function currentAdmin(): Promise<string | null> {
   return admins.some((a) => a.email === session.email) ? session.email : null;
 }
 
-/** For admin pages: send anyone not signed in to the login page. */
+/** For admin pages: send anyone not signed in to the normal sign-in (or to first-time setup). */
 export async function requireAdmin(): Promise<string> {
   const email = await currentAdmin();
-  if (!email) redirect("/admin/login");
+  if (!email) redirect((await getAdmins()).length ? "/account" : "/admin/setup");
   return email;
 }
 
 /*
- * Best-effort brake on guessing: 8 wrong tries per 15 minutes per address.
- * Only failures count (and code emails sent), so signing in correctly never locks anyone out.
+ * Brake on password guessing, stepping up: every 5 wrong tries locks that
+ * address for a while: 2 minutes, then 5, then 10, then 15 at most. A correct
+ * sign-in clears it, and an hour without wrong tries starts over. Code emails
+ * sent count the same way.
  */
-const attempts = new Map<string, { count: number; until: number }>();
+const PER_LOCK = 5;
+const LOCKS_MIN = [2, 5, 10, 15];
+type Tries = { fails: number; locks: number; lockedUntil: number; last: number };
+const attempts = new Map<string, Tries>();
 async function attemptKey(scope: string) {
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
   return `${scope}:${ip}`;
 }
-/** Is this address still allowed to try? Doesn't count anything by itself. */
+/** Is this address allowed to try now? Doesn't count anything by itself. */
 export async function loginAllowed(scope = "admin"): Promise<boolean> {
-  const entry = attempts.get(await attemptKey(scope));
-  return !entry || entry.until < Date.now() || entry.count < 8;
+  const t = attempts.get(await attemptKey(scope));
+  return !t || t.lockedUntil <= Date.now();
 }
-/** Count one wrong try (or one code email sent). */
+/** Count one wrong try (or one code email sent); every 5th starts the next, longer wait. */
 export async function countAttempt(scope = "admin") {
   const key = await attemptKey(scope);
   const now = Date.now();
-  const entry = attempts.get(key);
-  if (!entry || entry.until < now) attempts.set(key, { count: 1, until: now + 15 * 60 * 1000 });
-  else entry.count += 1;
+  let t = attempts.get(key);
+  if (!t || now - t.last > 3600_000) t = { fails: 0, locks: 0, lockedUntil: 0, last: now };
+  t.fails += 1;
+  t.last = now;
+  if (t.fails % PER_LOCK === 0) {
+    t.lockedUntil = now + LOCKS_MIN[Math.min(t.locks, LOCKS_MIN.length - 1)] * 60_000;
+    t.locks += 1;
+  }
+  attempts.set(key, t);
+}
+/** A correct sign-in wipes the slate. */
+export async function clearAttempts(scope = "admin") {
+  attempts.delete(await attemptKey(scope));
+}
+/** How long until this address can try again, in words ("2 minutes", "40 seconds"). */
+export async function waitText(scope = "admin") {
+  const t = attempts.get(await attemptKey(scope));
+  const secs = t ? Math.max(1, Math.ceil((t.lockedUntil - Date.now()) / 1000)) : 60;
+  if (secs < 60) return `${secs} seconds`;
+  const m = Math.ceil(secs / 60);
+  return `${m} ${m === 1 ? "minute" : "minutes"}`;
 }

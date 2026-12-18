@@ -6,6 +6,8 @@ import { getShopifyConfig } from "@/lib/shopify/config";
 import { ordersForEmail, type CustomerOrder } from "@/lib/shopify/admin";
 import { formatMoney } from "@/lib/format";
 import { AccountForms } from "@/components/account/AccountForms";
+import { currentAdmin } from "@/lib/admin/session";
+import { SignOutButton as AdminSignOut } from "@/components/admin/SignOutButton";
 import { DeleteAccount, MarketingToggle, SignOutButton } from "@/components/account/AccountActions";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -20,6 +22,22 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const customer = await currentCustomer();
 
   if (!customer) {
+    // An admin who's signed in sees where to go, not the sign-in form again.
+    const admin = await currentAdmin();
+    if (admin) {
+      return (
+        <div className="wrap max-w-3xl py-16 md:py-24">
+          <h1 className="display text-[clamp(2.5rem,6vw,5rem)]">You&apos;re signed in as admin.</h1>
+          <p className="mt-4 text-lg text-ink/80">Signed in as {admin}.</p>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <Link href="/admin" className="patch-cta patch-cta-solid">
+              Open the admin
+            </Link>
+            <AdminSignOut className="cursor-pointer font-semibold underline underline-offset-4" />
+          </div>
+        </div>
+      );
+    }
     const google = (await googleConfig()).configured;
     return (
       <div className="wrap grid gap-12 py-16 md:grid-cols-[1fr_auto] md:items-start md:gap-20 md:py-24">
