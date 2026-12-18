@@ -1,0 +1,83 @@
+/** Everything an admin can change from /admin. Stored as one document. */
+
+export type ShapeId = "circle" | "star" | "heart" | "flower";
+
+/** `enabled: false` hides an option; `soldOut: true` shows it greyed out as "Out of stock". */
+export type SizeOption = { id: string; label: string; name: string; mm: number; popular?: boolean; enabled?: boolean; soldOut?: boolean };
+export type ShapeOption = { id: ShapeId; label: string; popular?: boolean; enabled?: boolean; soldOut?: boolean };
+/** One colour; the site palette for it is worked out from `hex`. */
+export type ColourOption = {
+  id: string;
+  label: string;
+  headline: string;
+  hex: string;
+  /** see-through patch (Clear) */
+  glass?: boolean;
+  popular?: boolean;
+  enabled?: boolean;
+  soldOut?: boolean;
+};
+
+export type PackSettings = {
+  confirmed: boolean;
+  minStrips: number;
+  maxStrips: number;
+  patchesPerStrip: number;
+  popularLabel: string;
+  pricing: {
+    currencyCode: string;
+    perStrip: number;
+    discounts: { fromStrips: number; percentOff: number }[];
+  };
+  sizes: SizeOption[];
+  shapes: ShapeOption[];
+  colours: ColourOption[];
+};
+
+export type CreatorMedia =
+  | { type: "image"; src: string; alt: string }
+  | { type: "video"; src: string; poster?: string; alt: string }
+  | { type: "instagram"; url: string };
+
+export type Creator = { name: string; handle: string; url?: string; caption?: string; media: CreatorMedia };
+
+export type Faq = { q: string; a: string; draft?: boolean };
+
+export type ContentSettings = {
+  creators: Creator[];
+  faqs: Faq[];
+  /** Policy text by page slug (privacy, terms, shipping, returns). Simple formatting: see lib/markdown.ts. */
+  policies: Record<string, { body: string }>;
+  delivery: { dispatchDays: number; transitDays: [number, number]; skipSundays: boolean };
+  business: { legalName: string; email: string; phone: string; address: string; hours: string };
+  social: { instagram: string; youtube: string; facebook: string };
+  specs: { label: string; value: string }[];
+};
+
+export type SiteSettings = { launchReady: boolean; gaId: string };
+
+/** Tokens are stored encrypted and never sent to the browser. */
+export type ShopifySettings = {
+  domain: string;
+  productHandle: string;
+  apiVersion: string;
+  storefrontToken: string;
+  storefrontTokenKind: "private" | "public";
+  adminToken: string;
+  customerClientId: string;
+  shopId: string;
+};
+
+/** Customer sign-in options. The Google secret is stored encrypted. */
+export type CustomerSettings = { googleClientId: string; googleClientSecret: string };
+
+export type Settings = {
+  pack: PackSettings;
+  content: ContentSettings;
+  site: SiteSettings;
+  shopify: ShopifySettings;
+  customers: CustomerSettings;
+};
+
+/** The part of the settings the browser needs. No secrets. */
+export type PublicConfig = { pack: PackSettings; launchReady: boolean };

@@ -1,0 +1,310 @@
+@import "tailwindcss";
+
+@theme {
+  --color-blush: #f9dce7;
+  --color-bubblegum: #f3afc8;
+  --color-cream: #fff8f5;
+  --color-ink: #242024;
+  --color-rose: #d8a5b7;
+
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root {
+  color-scheme: light;
+}
+
+/*
+ * The pack builder sets --pack-blush, --pack-bubblegum and --pack-rose from the
+ * colour of the strip being designed. Light and dark mode both derive from them.
+ */
+:root {
+  --color-blush: var(--pack-blush, #f9dce7);
+  --color-bubblegum: var(--pack-bubblegum, #f3afc8);
+  --color-rose: var(--pack-rose, #d8a5b7);
+}
+
+/*
+ * Dark mode follows the system until someone taps the theme patch; their choice
+ * is then stored and set as data-theme on <html> before the page paints.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-blush: color-mix(in srgb, var(--pack-blush, #f9dce7) 16%, #211a1e);
+  --color-bubblegum: color-mix(in srgb, var(--pack-bubblegum, #f3afc8) 52%, #211a1e);
+  --color-cream: #211a1e;
+  --color-ink: #fff4f6;
+  --color-rose: color-mix(in srgb, var(--pack-rose, #d8a5b7) 80%, #fff);
+}
+:root[data-theme="dark"] .btn-ink:hover:not(:disabled) {
+  background: #e9dce1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-blush: color-mix(in srgb, var(--pack-blush, #f9dce7) 16%, #211a1e);
+    --color-bubblegum: color-mix(in srgb, var(--pack-bubblegum, #f3afc8) 52%, #211a1e);
+    --color-cream: #211a1e;
+    --color-ink: #fff4f6;
+    --color-rose: color-mix(in srgb, var(--pack-rose, #d8a5b7) 80%, #fff);
+  }
+  :root:not([data-theme="light"]) .btn-ink:hover:not(:disabled) {
+    background: #e9dce1;
+  }
+}
+
+/* Registered as colours so the whole site fades when the theme changes. */
+@property --color-blush {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f9dce7;
+}
+@property --color-bubblegum {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3afc8;
+}
+@property --color-rose {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d8a5b7;
+}
+
+@layer base {
+  :root {
+    transition:
+      --color-blush 1.1s ease-in-out,
+      --color-bubblegum 1.1s ease-in-out,
+      --color-rose 1.1s ease-in-out;
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 1rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  input,
+  textarea,
+  select,
+  [contenteditable="true"],
+  .allow-select {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  img,
+  svg {
+    -webkit-user-drag: none;
+  }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-bubblegum);
+    color: var(--color-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  /* Display type: tight, slightly condensed, heavy. */
+  .display {
+    font-weight: 700;
+    font-stretch: 88%;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
+    text-wrap: balance;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0 1.75rem;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.2s var(--ease-soft),
+      color 0.2s var(--ease-soft),
+      transform 0.2s var(--ease-soft);
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.45;
+    transform: none;
+  }
+  .btn-ink {
+    background: var(--color-ink);
+    color: var(--color-cream);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: #000;
+  }
+  .btn-line {
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+    color: var(--color-ink);
+  }
+  .btn-line:hover:not(:disabled) {
+    background: var(--color-ink);
+    color: var(--color-cream);
+  }
+
+  /* Long, cushioned CTAs echo the rounded edge of a hydrocolloid patch. */
+  .patch-cta {
+    position: relative;
+    display: inline-flex;
+    min-height: 3.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    border: 1.5px solid var(--color-bubblegum);
+    border-radius: 1.35rem;
+    padding: 0.75rem 2.25rem;
+    color: var(--color-ink);
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.15;
+    box-shadow: 0 6px 16px rgb(36 32 36 / 0.08), inset 0 1px rgb(255 255 255 / 0.45);
+    transition:
+      background-color 0.2s var(--ease-soft),
+      border-color 0.2s var(--ease-soft),
+      box-shadow 0.2s var(--ease-soft),
+      transform 0.2s var(--ease-soft);
+    cursor: pointer;
+  }
+  .patch-cta-solid {
+    background: var(--color-blush);
+  }
+  .patch-cta-solid:hover:not(:disabled) {
+    background: var(--color-bubblegum);
+  }
+  .patch-cta-outline {
+    background: var(--color-cream);
+  }
+  .patch-cta-outline:hover:not(:disabled) {
+    background: var(--color-blush);
+  }
+  .patch-cta:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .patch-cta:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 82rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+}
+
+/* Floating patches: transform-only movement, paused while off screen. */
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--turn));
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+/* A patch "swelling up" from a point to its full size, like a pimple coming up. */
+@keyframes swell {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+.floater {
+  animation: drift var(--dur) ease-in-out var(--delay) infinite;
+}
+.floater.is-paused {
+  animation-play-state: paused;
+}
+.pop {
+  animation: pop 0.45s var(--ease-soft);
+}
+.swell {
+  animation: swell 1.1s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+.bob {
+  animation: bob 7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .floater,
+  .pop,
+  .swell,
+  .bob {
+    animation: none;
+  }
+  :root {
+    transition: none;
+  }
+}
+
+/* On phones, the pack bar replaces the floating cart while the builder is on screen. */
+.floating-actions {
+  transition:
+    opacity 0.25s var(--ease-soft),
+    transform 0.25s var(--ease-soft);
+}
+html[data-kitbar] .floating-actions,
+html[data-consent] .floating-actions {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(1rem);
+}

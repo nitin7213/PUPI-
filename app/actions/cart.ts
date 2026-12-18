@@ -1,0 +1,168 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { getCommerce, isDemo, loadProduct } from "@/lib/commerce";
+import { isValidChoice, packAttributes, quote, soldOutPart, type StripChoice } from "@/lib/pack";
+import { pack } from "@/pack.config";
+import { secureCookies } from "@/lib/server/cookies";
+import { currentCustomer } from "@/lib/customers";
+import { getSettings } from "@/lib/settings/server";
+import type { Cart, LineInput } from "@/lib/shopify/types";
+
+const COOKIE = "pupi_cart";
+const MAX_PACKS_PER_LINE = 10;
+
+export type CartResult = { ok: true; cart: Cart | null; notice?: string } | { ok: false; error: string };
+export type CheckoutResult = { ok: true; url: string } | { ok: false; error: string };
+
+const FAILED = "That didn't go through. Check your connection and try again.";
+
+async function readId() {
+  return (await cookies()).get(COOKIE)?.value;
+}
+
+async function save(cart: Cart) {
+  (await cookies()).set(COOKIE, cart.id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: await secureCookies(),
+    maxAge: 60 * 60 * 24 * 14,
+    path: "/",
+  });
+}
+
+/**
+ * Turn the strips a customer built into ONE cart line: the pack variant for
+ * that many strips, with every strip's design attached as properties.
+ * Everything is re-checked here; the browser's word is never taken for which
+ * designs exist, what the pack costs or whether it is in stock.
+ */
+async function packLine(input: unknown): Promise<{ line: LineInput } | { error: string }> {
+  await getSettings(); // live pack options and limits
+  if (
+    !Array.isArray(input) ||
+    input.length < pack.minStrips ||
+    input.length > pack.maxStrips ||
+    !input.every(isValidChoice)
+  ) {
+    return { error: `A pack needs ${pack.minStrips} to ${pack.maxStrips} strips. Check your pack and try again.` };
+  }
+  const result = await loadProduct();
+  if (result.status !== "ok") return { error: "PUPI isn't on sale right now." };
+
+  const strips = (input as StripChoice[]).map(({ size, shape, colour }) => ({ size, shape, colour }));
+  const soldOut = strips.map((st, i) => ({ i, part: soldOutPart(st) })).find((x) => x.part);
+  if (soldOut) return { error: `Strip ${soldOut.i + 1}: ${soldOut.part} is out of stock. Change it to continue.` };
+  const { variant } = quote(result.product, strips.length);
+  if (!variant) return { error: `A ${strips.length}-strip pack isn't available. Add or remove a strip.` };
+  if (!variant.availableForSale) return { error: "PUPI is sold out right now." };
+  return { line: { variantId: variant.id, quantity: 1, attributes: packAttributes(strips) } };
+}
+
+export async function loadCart(): Promise<CartResult> {
+  try {
+    const commerce = await getCommerce();
+    const id = await readId();
+    return { ok: true, cart: id ? await commerce.getCart(id) : null };
+  } catch (e) {
+    console.error("[cart] load failed:", e);
+    return { ok: false, error: "Couldn't load your cart. Refresh the page to try again." };
+  }
+}
+
+export async function addPack(strips: unknown): Promise<CartResult> {
+  try {
+    const commerce = await getCommerce();
+    const built = await packLine(strips);
+    if ("error" in built) return { ok: false, error: built.error };
+    const id = await readId();
+    // A stored cart can expire or complete at Shopify; start a new one if so.
+    const existing = id ? await commerce.getCart(id) : null;
+    const cart = existing
+      ? await commerce.addLines(existing.id, [built.line])
+      : await commerce.createCart([built.line], (await currentCustomer())?.email);
+    await save(cart);
+    return { ok: true, cart };
+  } catch (e) {
+    console.error("[cart] add failed:", e);
+    return { ok: false, error: FAILED };
+  }
+}
+
+export async function setLineQuantity(lineId: string, quantity: number): Promise<CartResult> {
+  try {
+    const commerce = await getCommerce();
+    const id = await readId();
+    if (!id) return { ok: true, cart: null };
+    const qty = Math.floor(Number(quantity)) || 0;
+    const cart =
+      qty <= 0
+        ? await commerce.removeLine(id, String(lineId))
+        : await commerce.updateLine(id, String(lineId), Math.min(MAX_PACKS_PER_LINE, qty));
+    await save(cart);
+    return { ok: true, cart };
+  } catch (e) {
+    console.error("[cart] update failed:", e);
+    return { ok: false, error: FAILED };
+  }
+}
+
+/** Apply a discount code. Shopify decides whether it is valid for this cart. */
+export async function applyDiscountCode(rawCode: string): Promise<CartResult> {
+  const code = String(rawCode ?? "").trim().toUpperCase().slice(0, 64);
+  if (!code) return { ok: false, error: "Enter a code first." };
+  if (await isDemo()) return { ok: false, error: "Discount codes work once a Shopify store is connected." };
+  try {
+    const commerce = await getCommerce();
+    const id = await readId();
+    const cart = id ? await commerce.getCart(id) : null;
+    if (!cart || cart.lines.length === 0) return { ok: false, error: "Add a pack before using a code." };
+    const others = cart.discountCodes.map((d) => d.code).filter((c) => c.toUpperCase() !== code);
+    const updated = await commerce.setDiscountCodes(cart.id, [...others, code]);
+    const applied = updated.discountCodes.find((d) => d.code.toUpperCase() === code);
+    if (!applied?.applicable) {
+      // Don't leave a code that does nothing sitting in the cart.
+      const cleaned = await commerce.setDiscountCodes(cart.id, others);
+      return { ok: true, cart: cleaned, notice: `${code} can't be used on this cart.` };
+    }
+    return { ok: true, cart: updated, notice: `${code} applied.` };
+  } catch (e) {
+    console.error("[cart] discount failed:", e);
+    return { ok: false, error: FAILED };
+  }
+}
+
+export async function removeDiscountCode(code: string): Promise<CartResult> {
+  if (await isDemo()) return { ok: false, error: "Discount codes work once a Shopify store is connected." };
+  try {
+    const commerce = await getCommerce();
+    const id = await readId();
+    const cart = id ? await commerce.getCart(id) : null;
+    if (!cart) return { ok: true, cart: null };
+    const updated = await commerce.setDiscountCodes(
+      cart.id,
+      cart.discountCodes.map((d) => d.code).filter((c) => c !== code),
+    );
+    return { ok: true, cart: updated };
+  } catch (e) {
+    console.error("[cart] discount remove failed:", e);
+    return { ok: false, error: FAILED };
+  }
+}
+
+/** Buy now: a fresh cart holding just this pack, straight to Shopify checkout. The saved cart is left alone. */
+export async function buyPackNow(strips: unknown): Promise<CheckoutResult> {
+  try {
+    const commerce = await getCommerce();
+    const built = await packLine(strips);
+    if ("error" in built) return { ok: false, error: built.error };
+    const cart = await commerce.createCart([built.line], (await currentCustomer())?.email);
+    if (!cart.checkoutUrl) {
+      return { ok: false, error: "Checkout opens once a Shopify store is connected. This is demo data." };
+    }
+    return { ok: true, url: cart.checkoutUrl };
+  } catch (e) {
+    console.error("[cart] buy now failed:", e);
+    return { ok: false, error: FAILED };
+  }
+}

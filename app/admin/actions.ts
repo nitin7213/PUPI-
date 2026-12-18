@@ -1,0 +1,525 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import {
+  addAdminUser,
+  checkLogin,
+  currentAdmin,
+  endSession,
+  getAdmins,
+  loginAllowed,
+  normaliseEmail,
+  requireAdmin,
+  saveAdmins,
+  startSession,
+  validEmail,
+} from "@/lib/admin/session";
+import { appSecret, encrypt, hashPassword, same, verifyPassword } from "@/lib/server/secrets";
+import { storeKind, storeWritable } from "@/lib/server/store";
+import { getSettings, saveSection } from "@/lib/settings/server";
+import { isHex } from "@/lib/settings/colour";
+import { markdownToHtml } from "@/lib/markdown";
+import { policies } from "@/content/policies";
+import { getShopifyConfig } from "@/lib/shopify/config";
+import { shopifyFetch } from "@/lib/shopify/client";
+import * as admin from "@/lib/shopify/admin";
+import type { ContentSettings, Creator, Faq, PackSettings, SiteSettings } from "@/lib/settings/types";
+
+export type Result = { ok: boolean; message: string };
+const ok = (message: string): Result => ({ ok: true, message });
+const fail = (message: string): Result => ({ ok: false, message });
+
+const str = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
+const int = (v: unknown, min: number, max: number, fallback: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const httpsUrl = (v: unknown) => {
+  const s = str(v, 500);
+  return /^https:\/\/[^\s]+$/i.test(s) ? s : "";
+};
+const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+
+function refreshSite() {
+  revalidatePath("/", "layout");
+}
+
+async function guard(): Promise<Result | null> {
+  if (!(await currentAdmin())) return fail("Your session ended. Sign in again.");
+  if (!storeWritable) return fail("Saving is off: this site has no storage connected. See Admin → Overview.");
+  return null;
+}
+
+/* ================= account ================= */
+
+export async function setupAction(_: Result | null, form: FormData): Promise<Result> {
+  if ((await getAdmins()).length) return fail("An admin account already exists. Sign in instead.");
+  if (!storeWritable) return fail("This site has no storage connected yet, so the account can't be saved.");
+  const email = normaliseEmail(str(form.get("email")));
+  const password = String(form.get("password") ?? "");
+  if (!validEmail(email)) return fail("Enter a valid email address.");
+  if (password.length < 10) return fail("Use a password of at least 10 characters.");
+  if (password !== form.get("confirm")) return fail("The two passwords don't match.");
+  try {
+    const secret = await appSecret();
+    // On a hosted site, only someone who knows APP_SECRET can create the first admin.
+    if (process.env.APP_SECRET && !same(str(form.get("setupKey"), 500), secret)) {
+      return fail("That setup key is wrong. It's the APP_SECRET value from your hosting settings.");
+    }
+    await addAdminUser(email, password);
+    await startSession(email);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+  redirect("/admin");
+}
+
+export async function loginAction(_: Result | null, form: FormData): Promise<Result> {
+  if (!(await loginAllowed())) return fail("Too many tries. Wait 15 minutes and try again.");
+  const email = str(form.get("email"));
+  if (!(await checkLogin(email, String(form.get("password") ?? "")))) return fail("That email and password don't match.");
+  await startSession(email);
+  redirect("/admin");
+}
+
+export async function logoutAction() {
+  await endSession();
+  redirect("/admin/login");
+}
+
+export async function addAdmin(email: string, password: string): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const e = normaliseEmail(email);
+  if (!validEmail(e)) return fail("Enter a valid email address.");
+  if (String(password).length < 10) return fail("Use a password of at least 10 characters.");
+  try {
+    await addAdminUser(e, password);
+    revalidatePath("/admin/admins");
+    return ok(`${e} can now sign in.`);
+  } catch (err) {
+    return fail(errorText(err));
+  }
+}
+
+export async function removeAdmin(email: string): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const me = await currentAdmin();
+  const admins = await getAdmins();
+  if (normaliseEmail(email) === me) return fail("You can't remove yourself.");
+  if (admins.length <= 1) return fail("There has to be at least one admin.");
+  await saveAdmins(admins.filter((a) => a.email !== normaliseEmail(email)));
+  revalidatePath("/admin/admins");
+  return ok(`${email} was removed.`);
+}
+
+export async function changePassword(current: string, next: string): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const me = await currentAdmin();
+  const admins = await getAdmins();
+  const user = admins.find((a) => a.email === me);
+  if (!user || !(await verifyPassword(String(current), user.hash))) return fail("Your current password is wrong.");
+  if (String(next).length < 10) return fail("Use a new password of at least 10 characters.");
+  user.hash = await hashPassword(String(next));
+  await saveAdmins(admins);
+  return ok("Password changed.");
+}
+
+/* ================= Shopify ================= */
+
+export type ShopifyForm = {
+  domain: string;
+  storefrontToken: string;
+  storefrontTokenKind: "private" | "public";
+  adminToken: string;
+  productHandle: string;
+  apiVersion: string;
+  customerClientId: string;
+  shopId: string;
+  clearStorefrontToken?: boolean;
+  clearAdminToken?: boolean;
+};
+
+export async function saveShopify(input: ShopifyForm): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const current = (await getSettings()).shopify;
+  const domain = str(input.domain, 120).toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (domain && !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(domain)) {
+    return fail("Use your store's .myshopify.com address, for example pupi-store.myshopify.com.");
+  }
+  const handle = str(input.productHandle, 100).toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(handle)) return fail("The product handle can only use lowercase letters, numbers and dashes.");
+  const version = str(input.apiVersion, 20);
+  if (!/^(\d{4}-\d{2}|unstable)$/.test(version)) return fail("The API version looks like 2026-10.");
+  const shopId = str(input.shopId, 30);
+  if (shopId && !/^\d+$/.test(shopId)) return fail("The shop ID is a number, found in Shopify's Customer Account API settings.");
+  const sf = str(input.storefrontToken, 300);
+  const ad = str(input.adminToken, 300);
+  try {
+    await saveSection("shopify", {
+      domain,
+      productHandle: handle,
+      apiVersion: version,
+      storefrontTokenKind: input.storefrontTokenKind === "public" ? "public" : "private",
+      storefrontToken: input.clearStorefrontToken ? "" : sf ? await encrypt(sf) : current.storefrontToken,
+      adminToken: input.clearAdminToken ? "" : ad ? await encrypt(ad) : current.adminToken,
+      customerClientId: str(input.customerClientId, 120),
+      shopId,
+    });
+    refreshSite();
+    return ok("Shopify settings saved.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export type ConnectionReport = { storefront: string; admin: string; product: string; ok: boolean };
+
+export async function testShopify(): Promise<ConnectionReport> {
+  if (!(await currentAdmin())) return { storefront: "Sign in again.", admin: "", product: "", ok: false };
+  const cfg = await getShopifyConfig();
+  const report: ConnectionReport = { storefront: "", admin: "", product: "", ok: true };
+  if (!cfg.configured) {
+    report.storefront = "Not connected: add the store address and Storefront key.";
+    report.ok = false;
+  } else {
+    try {
+      const d = await shopifyFetch<{ shop: { name: string } }>(`{ shop { name } }`);
+      report.storefront = `Connected to “${d.shop.name}”.`;
+    } catch (e) {
+      report.storefront = `Not working: ${errorText(e)}`;
+      report.ok = false;
+    }
+  }
+  if (!cfg.adminConfigured) {
+    report.admin = "Not connected: add the Admin key to manage stock, prices and sales here.";
+    report.ok = false;
+  } else {
+    try {
+      const shop = await admin.shopInfo();
+      report.admin = `Connected (${shop.myshopifyDomain}, prices in ${shop.currencyCode}).`;
+      const product = await admin.findPackProduct();
+      report.product = product
+        ? `Found “${product.title}” with ${product.variants.nodes.length} pack sizes.`
+        : "No PUPI product yet. Use “Create the PUPI product”.";
+    } catch (e) {
+      report.admin = `Not working: ${errorText(e)}`;
+      report.ok = false;
+    }
+  }
+  return report;
+}
+
+export async function createProduct(): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  try {
+    await getSettings();
+    if (await admin.findPackProduct()) return syncPrices();
+    const p = await admin.createPackProduct();
+    refreshSite();
+    return ok(`Created “${p.title}” in Shopify with ${p.variants.nodes.length} pack sizes, priced from Pack & prices.`);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export async function syncPrices(): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  try {
+    await getSettings();
+    const r = await admin.syncPackPrices();
+    refreshSite();
+    return ok(`Shopify prices updated${r.created ? `, and ${r.created} new pack sizes added` : ""}.`);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export async function saveStock(inventoryItemId: string, tracked: boolean, quantity: number | null, current: number | null): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  if (!/^gid:\/\/shopify\/InventoryItem\/\d+$/.test(String(inventoryItemId))) return fail("Unknown item.");
+  const q = quantity === null ? null : int(quantity, 0, 100000, 0);
+  try {
+    await admin.setStock(inventoryItemId, Boolean(tracked), q, current);
+    return ok(tracked ? `Stock set to ${q}.` : "Stock no longer tracked: always available.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+/* ================= pack & prices ================= */
+
+const SHAPES = ["circle", "star", "heart", "flower"] as const;
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+
+export async function savePack(input: PackSettings): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const maxStrips = int(input.maxStrips, 1, 24, 12);
+  const minStrips = int(input.minStrips, 1, maxStrips, 3);
+  const sizes = (input.sizes ?? []).slice(0, 8).map((s) => {
+    const mm = int(s.mm, 3, 40, 10);
+    return { id: `${mm}mm`, mm, label: str(s.label, 20) || `${mm} mm`, name: str(s.name, 20), popular: !!s.popular, enabled: s.enabled !== false, soldOut: !!s.soldOut };
+  });
+  if (new Set(sizes.map((s) => s.id)).size !== sizes.length) return fail("Two sizes have the same millimetres. Make each size different.");
+  const shapes = SHAPES.map((id) => {
+    const s = (input.shapes ?? []).find((x) => x.id === id);
+    return { id, label: str(s?.label, 20) || id[0].toUpperCase() + id.slice(1), popular: !!s?.popular, enabled: s ? s.enabled !== false : true, soldOut: !!s?.soldOut };
+  });
+  const seen = new Set<string>();
+  const colours = [];
+  for (const c of (input.colours ?? []).slice(0, 12)) {
+    const label = str(c.label, 20);
+    if (!label) return fail("Every colour needs a name.");
+    if (!isHex(c.hex)) return fail(`Pick a colour for ${label}.`);
+    let id = c.id && /^[a-z0-9-]+$/.test(c.id) ? c.id : slug(label) || "colour";
+    while (seen.has(id)) id += "-2";
+    seen.add(id);
+    colours.push({
+      id,
+      label,
+      headline: str(c.headline, 80),
+      hex: ("#" + c.hex.replace("#", "")).toUpperCase(),
+      glass: !!c.glass,
+      popular: !!c.popular,
+      enabled: c.enabled !== false,
+      soldOut: !!c.soldOut,
+    });
+  }
+  if (!sizes.some((s) => s.enabled)) return fail("Turn on at least one size.");
+  if (!shapes.some((s) => s.enabled)) return fail("Turn on at least one shape.");
+  if (!colours.some((c) => c.enabled)) return fail("Turn on at least one colour.");
+  if (!sizes.some((s) => s.enabled && !s.soldOut) || !shapes.some((s) => s.enabled && !s.soldOut) || !colours.some((c) => c.enabled && !c.soldOut)) {
+    return fail("Keep at least one size, one shape and one colour in stock, or nobody can build a pack.");
+  }
+  const discounts = (input.pricing?.discounts ?? [])
+    .map((d) => ({ fromStrips: int(d.fromStrips, 1, 24, 1), percentOff: int(d.percentOff, 0, 90, 0) }))
+    .filter((d) => d.percentOff > 0)
+    .sort((a, b) => a.fromStrips - b.fromStrips);
+  try {
+    await saveSection("pack", {
+      confirmed: !!input.confirmed,
+      minStrips,
+      maxStrips,
+      patchesPerStrip: int(input.patchesPerStrip, 1, 60, 12),
+      popularLabel: str(input.popularLabel, 20) || "Bestseller",
+      pricing: { currencyCode: "INR", perStrip: int(input.pricing?.perStrip, 1, 1000000, 1200), discounts },
+      sizes,
+      shapes,
+      colours,
+    });
+    refreshSite();
+    const cfg = await getShopifyConfig();
+    return ok(cfg.adminConfigured ? "Saved. Use “Update prices in Shopify” so checkout charges the same." : "Saved.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+/* ================= content ================= */
+
+export async function saveCreators(list: Creator[]): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const creators: Creator[] = [];
+  for (const c of (list ?? []).slice(0, 24)) {
+    const name = str(c.name, 60);
+    if (!name) return fail("Every creator needs a name.");
+    const m = c.media;
+    let media: Creator["media"];
+    if (m?.type === "instagram") {
+      const url = httpsUrl(m.url);
+      if (!/instagram\.com\/(?:[^/]+\/)?(p|reel|reels|tv)\//.test(url)) return fail(`${name}: paste the link to an Instagram post or reel.`);
+      media = { type: "instagram", url };
+    } else {
+      const src = str(m?.src, 600);
+      if (!/^(https:\/\/|\/media\/)/.test(src)) return fail(`${name}: upload a photo or video, or paste an Instagram link.`);
+      media =
+        m?.type === "video"
+          ? { type: "video", src, poster: m.poster && /^(https:\/\/|\/media\/)/.test(m.poster) ? m.poster : undefined, alt: str(m.alt, 150) }
+          : { type: "image", src, alt: str((m as { alt?: string })?.alt, 150) };
+    }
+    creators.push({ name, handle: str(c.handle, 40), url: httpsUrl(c.url) || undefined, caption: str(c.caption, 200) || undefined, media });
+  }
+  try {
+    const content = (await getSettings()).content;
+    await saveSection("content", { ...content, creators });
+    refreshSite();
+    return ok(creators.length ? "Creators saved." : "Saved. With no creators, the section is hidden once the site is live.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+
+export type UploadTarget =
+  | { ok: true; mode: "shopify"; url: string; resourceUrl: string; resource: "IMAGE" | "VIDEO"; parameters: { name: string; value: string }[] }
+  | { ok: true; mode: "local" }
+  | { ok: false; message: string };
+
+export async function startUpload(file: { filename: string; mimeType: string; size: number }): Promise<UploadTarget> {
+  const g = await guard();
+  if (g) return { ok: false, message: g.message };
+  const isVideo = VIDEO_TYPES.includes(file.mimeType);
+  if (!isVideo && !IMAGE_TYPES.includes(file.mimeType)) return { ok: false, message: "Use a JPG, PNG, WebP or GIF photo, or an MP4, MOV or WebM video." };
+  if (file.size > (isVideo ? 250 : 20) * 1024 * 1024) return { ok: false, message: isVideo ? "Videos can be up to 250 MB." : "Photos can be up to 20 MB." };
+  const cfg = await getShopifyConfig();
+  if (cfg.adminConfigured) {
+    try {
+      const t = await admin.stagedUpload({ filename: str(file.filename, 120) || "upload", mimeType: file.mimeType, size: file.size });
+      return { ok: true, mode: "shopify", url: t.url, resourceUrl: t.resourceUrl, resource: t.resource as "IMAGE" | "VIDEO", parameters: t.parameters };
+    } catch (e) {
+      return { ok: false, message: errorText(e) };
+    }
+  }
+  if (storeKind === "file") return { ok: true, mode: "local" };
+  return { ok: false, message: "Uploads go to Shopify Files. Connect Shopify's admin key first, or paste an Instagram link." };
+}
+
+export async function completeUpload(resourceUrl: string, resource: "IMAGE" | "VIDEO", alt: string) {
+  const g = await guard();
+  if (g) return { ok: false as const, message: g.message };
+  if (!/^https:\/\//.test(resourceUrl)) return { ok: false as const, message: "Upload failed." };
+  try {
+    const f = await admin.finishUpload(resourceUrl, resource === "VIDEO" ? "VIDEO" : "IMAGE", str(alt, 150));
+    return { ok: true as const, ...f };
+  } catch (e) {
+    return { ok: false as const, message: errorText(e) };
+  }
+}
+
+export async function saveFaqs(list: Faq[]): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const faqs = (list ?? [])
+    .slice(0, 30)
+    .map((f) => ({ q: str(f.q, 200), a: str(f.a, 3000) }))
+    .filter((f) => f.q || f.a);
+  if (faqs.some((f) => !f.q || !f.a)) return fail("Each question needs both a question and an answer.");
+  try {
+    const content = (await getSettings()).content;
+    await saveSection("content", { ...content, faqs });
+    refreshSite();
+    return ok("Questions saved.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export async function savePolicy(slugName: string, body: string, pushToShopify: boolean): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  if (!policies.some((p) => p.slug === slugName)) return fail("Unknown policy.");
+  const text = String(body ?? "").slice(0, 60000);
+  try {
+    const content = (await getSettings()).content;
+    await saveSection("content", { ...content, policies: { ...content.policies, [slugName]: { body: text } } });
+    refreshSite();
+    if (pushToShopify && text.trim()) {
+      try {
+        await admin.pushPolicy(slugName, markdownToHtml(text));
+        return ok("Saved here and in Shopify's checkout.");
+      } catch (e) {
+        return fail(`Saved here, but not in Shopify: ${errorText(e)}`);
+      }
+    }
+    return ok("Saved.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export type StoreForm = {
+  delivery: ContentSettings["delivery"];
+  business: ContentSettings["business"];
+  social: ContentSettings["social"];
+  specs: ContentSettings["specs"];
+  site: SiteSettings;
+};
+
+export async function saveStore(input: StoreForm): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const transitFrom = int(input.delivery?.transitDays?.[0], 0, 60, 3);
+  const email = str(input.business?.email, 120);
+  if (email && !validEmail(email)) return fail("The contact email doesn't look right.");
+  const gaId = str(input.site?.gaId, 30).toUpperCase();
+  if (gaId && !/^G-[A-Z0-9]+$/.test(gaId)) return fail("A Google Analytics ID looks like G-XXXXXXXXXX.");
+  try {
+    const content = (await getSettings()).content;
+    await saveSection("content", {
+      ...content,
+      delivery: {
+        dispatchDays: int(input.delivery?.dispatchDays, 0, 30, 1),
+        transitDays: [transitFrom, int(input.delivery?.transitDays?.[1], transitFrom, 90, transitFrom + 3)],
+        skipSundays: !!input.delivery?.skipSundays,
+      },
+      business: {
+        legalName: str(input.business?.legalName, 120),
+        email,
+        phone: str(input.business?.phone, 30),
+        address: str(input.business?.address, 300),
+        hours: str(input.business?.hours, 120),
+      },
+      social: {
+        instagram: httpsUrl(input.social?.instagram),
+        youtube: httpsUrl(input.social?.youtube),
+        facebook: httpsUrl(input.social?.facebook),
+      },
+      specs: (input.specs ?? [])
+        .slice(0, 12)
+        .map((s) => ({ label: str(s.label, 40), value: str(s.value, 80) }))
+        .filter((s) => s.label),
+    });
+    await saveSection("site", { launchReady: !!input.site?.launchReady, gaId });
+    refreshSite();
+    return ok(input.site?.launchReady ? "Saved. The site is live: placeholders are hidden and search engines can list it." : "Saved.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+/** Used by the admin layout to show who is signed in. */
+export async function whoAmI() {
+  return requireAdmin();
+}
+
+/* ================= customers ================= */
+
+export async function saveGoogle(clientId: string, clientSecret: string, remove = false): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const id = str(clientId, 200);
+  if (id && !/\.apps\.googleusercontent\.com$/.test(id)) return fail("A Google client ID ends in .apps.googleusercontent.com.");
+  const current = (await getSettings()).customers;
+  const secret = str(clientSecret, 200);
+  try {
+    await saveSection("customers", {
+      googleClientId: remove ? "" : id,
+      googleClientSecret: remove ? "" : secret ? await encrypt(secret) : current.googleClientSecret,
+    });
+    revalidatePath("/admin/customers");
+    refreshSite();
+    return ok(remove ? "Google sign-in switched off." : "Saved. Shoppers now see “Continue with Google”.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export async function removeCustomer(email: string): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const { deleteCustomer } = await import("@/lib/customers");
+  await deleteCustomer(String(email));
+  revalidatePath("/admin/customers");
+  return ok(`${email} was removed from this site. Their Shopify customer record and orders are unchanged.`);
+}

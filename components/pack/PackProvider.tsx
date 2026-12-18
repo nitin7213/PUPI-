@@ -1,0 +1,149 @@
+"use client";
+
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef } from "react";
+import { pack } from "@/pack.config";
+import { colourOf, isValidChoice, type Strip, type StripChoice } from "@/lib/pack";
+import { setLiveFavicon } from "@/lib/favicon";
+
+/**
+ * The single source of truth for the pack a customer is building.
+ * The builder, the site theme, the floating patches, the hero patch and the
+ * cart payload all read from this one state.
+ */
+type State = { strips: Strip[]; activeId: string };
+
+type Action =
+  | { type: "load"; state: State }
+  | { type: "select"; id: string }
+  | { type: "update"; patch: Partial<StripChoice> }
+  | { type: "add" }
+  | { type: "remove"; id: string };
+
+const STORAGE_KEY = "pupi_pack_v2"; // v2: packs now start clear
+/** A fresh pack: the minimum number of strips, in the default design. */
+function makeInitial(): State {
+  const defaults = pack.defaults as StripChoice;
+  return {
+    strips: Array.from({ length: pack.minStrips }, (_, i) => ({ id: `s${i + 1}`, ...defaults })),
+    activeId: "s1",
+  };
+}
+
+const newId = () => `s${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+
+function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case "load":
+      return action.state;
+    case "select":
+      return state.strips.some((s) => s.id === action.id) ? { ...state, activeId: action.id } : state;
+    case "update":
+      return {
+        ...state,
+        strips: state.strips.map((s) => (s.id === state.activeId ? { ...s, ...action.patch } : s)),
+      };
+    case "add": {
+      if (state.strips.length >= pack.maxStrips) return state;
+      // A new strip starts as a copy of the one being edited.
+      const source = state.strips.find((s) => s.id === state.activeId) ?? state.strips[0];
+      const strip = { ...source, id: newId() };
+      return { strips: [...state.strips, strip], activeId: strip.id };
+    }
+    case "remove": {
+      if (state.strips.length <= pack.minStrips) return state;
+      const strips = state.strips.filter((s) => s.id !== action.id);
+      const activeId = state.activeId === action.id ? strips[Math.max(0, strips.length - 1)].id : state.activeId;
+      return { strips, activeId };
+    }
+  }
+}
+
+function restore(): State | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    const strips: Strip[] = Array.isArray(raw?.strips)
+      ? raw.strips.filter((s: unknown) => isValidChoice(s) && typeof (s as Strip).id === "string")
+      : [];
+    if (strips.length < pack.minStrips || strips.length > pack.maxStrips) return null;
+    const activeId = strips.some((s) => s.id === raw.activeId) ? raw.activeId : strips[0].id;
+    return { strips, activeId };
+  } catch {
+    return null;
+  }
+}
+
+type PackContext = {
+  strips: Strip[];
+  active: Strip;
+  activeIndex: number;
+  canAdd: boolean;
+  canRemove: boolean;
+  select: (id: string) => void;
+  update: (patch: Partial<StripChoice>) => void;
+  add: () => void;
+  remove: (id: string) => void;
+};
+
+const Ctx = createContext<PackContext | null>(null);
+
+export function usePack() {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("usePack must be used inside <PackProvider>.");
+  return ctx;
+}
+
+export function PackProvider({ children }: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, undefined, makeInitial);
+  const loaded = useRef(false);
+
+  // The pack survives reloads and trips to the cart or checkout.
+  useEffect(() => {
+    const saved = restore();
+    if (saved) dispatch({ type: "load", state: saved });
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      /* private mode or full storage: the pack just won't persist */
+    }
+  }, [state]);
+
+  const activeIndex = Math.max(0, state.strips.findIndex((s) => s.id === state.activeId));
+  const active = state.strips[activeIndex];
+
+  // Theme the whole site from the colour of the strip being edited.
+  const theme = colourOf(active).theme;
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--pack-blush", theme.blush);
+    root.setProperty("--pack-bubblegum", theme.bubblegum);
+    root.setProperty("--pack-rose", theme.rose);
+  }, [theme]);
+
+  // The tab icon shows the strip being designed: its shape, in its colour.
+  const iconShape = active.shape;
+  const iconFill = theme.bubblegum;
+  useEffect(() => {
+    setLiveFavicon(iconShape, iconFill);
+  }, [iconShape, iconFill]);
+
+  const value = useMemo<PackContext>(
+    () => ({
+      strips: state.strips,
+      active,
+      activeIndex,
+      canAdd: state.strips.length < pack.maxStrips,
+      canRemove: state.strips.length > pack.minStrips,
+      select: (id) => dispatch({ type: "select", id }),
+      update: (patch) => dispatch({ type: "update", patch }),
+      add: () => dispatch({ type: "add" }),
+      remove: (id) => dispatch({ type: "remove", id }),
+    }),
+    [state.strips, active, activeIndex],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
