@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useShopper } from "@/components/ConfigProvider";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCart } from "./CartProvider";
@@ -12,6 +13,7 @@ import { colourOf, packFromAttributes, sizeOf } from "@/lib/pack";
 import { pack } from "@/pack.config";
 
 export function CartDrawer() {
+  const shopper = useShopper();
   const { cart, open, closeCart, pending, error, notice, setQuantity, applyCode, removeCode } = useCart();
   const [code, setCode] = useState("");
   const reduce = useReducedMotion();
@@ -83,7 +85,10 @@ export function CartDrawer() {
             transition={{ type: "tween", duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }}
           >
             <header className="flex items-center justify-between px-6 pt-6 pb-4">
-              <h2 className="display text-3xl">Your cart</h2>
+              <div>
+                <h2 className="display text-3xl">{shopper ? `Hi, ${shopper.name}` : "Your cart"}</h2>
+                {shopper && <p className="mt-1 text-sm text-ink/70">Your cart. Checkout will use {shopper.email}.</p>}
+              </div>
               <button
                 type="button"
                 onClick={closeCart}

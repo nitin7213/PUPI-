@@ -24,6 +24,7 @@ function merge(stored: Stored | null): Settings {
     site: { ...d.site, ...s.site },
     shopify: { ...d.shopify, ...s.shopify },
     customers: { ...d.customers, ...s.customers },
+    email: { ...d.email, ...s.email },
   };
 }
 

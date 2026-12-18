@@ -523,3 +523,55 @@ export async function removeCustomer(email: string): Promise<Result> {
   revalidatePath("/admin/customers");
   return ok(`${email} was removed from this site. Their Shopify customer record and orders are unchanged.`);
 }
+
+/* ================= emails (sign-up and password codes) ================= */
+
+export type EmailForm = { provider: "" | "brevo" | "resend"; apiKey: string; fromEmail: string; fromName: string };
+
+export async function saveEmail(input: EmailForm, remove = false): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const current = (await getSettings()).email;
+  if (remove) {
+    await saveSection("email", { provider: "", apiKey: "", fromEmail: "", fromName: current.fromName || "PUPI" });
+    revalidatePath("/admin/customers");
+    return ok("Email sending switched off. Shoppers can't create accounts by email until it's back on (Google sign-in still works).");
+  }
+  const provider = input.provider === "brevo" || input.provider === "resend" ? input.provider : "";
+  if (!provider) return fail("Choose Brevo or Resend.");
+  const fromEmail = str(input.fromEmail, 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) return fail("Enter the email address emails are sent from.");
+  const key = str(input.apiKey, 400);
+  if (!key && !current.apiKey) return fail("Paste the API key.");
+  try {
+    await saveSection("email", {
+      provider,
+      apiKey: key ? await encrypt(key) : current.apiKey,
+      fromEmail,
+      fromName: str(input.fromName, 60) || "PUPI",
+    });
+    revalidatePath("/admin/customers");
+    return ok("Saved. Send yourself a test email to check it works.");
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}
+
+export async function sendTestEmail(): Promise<Result> {
+  const g = await guard();
+  if (g) return g;
+  const to = await currentAdmin();
+  const { sendEmail, emailConfig } = await import("@/lib/email");
+  if (!(await emailConfig()).configured) return fail("Save the email settings first.");
+  try {
+    await sendEmail({
+      to: to!,
+      subject: "PUPI test email",
+      text: "This is a test from your PUPI admin. Sign-up and password codes will be sent like this.",
+      html: "<p>This is a test from your PUPI admin. Sign-up and password codes will be sent like this.</p>",
+    });
+    return ok(`Sent to ${to}. If it isn't in your inbox in a minute, check spam.`);
+  } catch (e) {
+    return fail(errorText(e));
+  }
+}

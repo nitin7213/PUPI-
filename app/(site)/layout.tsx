@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
+import { colourOf } from "@/lib/pack";
+import { decodePack, PACK_COOKIE } from "@/lib/pack-cookie";
+import { currentCustomer } from "@/lib/customers";
 import { getSettings } from "@/lib/settings/server";
 import { ConfigProvider } from "@/components/ConfigProvider";
 import { PackProvider } from "@/components/pack/PackProvider";
@@ -23,9 +27,22 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   await connection();
   const settings = await getSettings();
   const launchReady = settings.site.launchReady;
+  const jar = await cookies();
+  let saved = null;
+  try {
+    saved = decodePack(decodeURIComponent(jar.get(PACK_COOKIE)?.value ?? ""));
+  } catch {}
+  // Colour the page for the shopper's own pack before any script runs.
+  const active = saved?.strips.find((s) => s.id === saved.activeId);
+  const theme = active ? colourOf(active).theme : null;
+  const customer = await currentCustomer().catch(() => null);
+  const shopper = customer ? { name: customer.name.split(/\s+/)[0] || customer.email.split("@")[0], email: customer.email } : null;
 
   return (
-    <ConfigProvider config={{ pack: settings.pack, launchReady }}>
+    <ConfigProvider config={{ pack: settings.pack, launchReady, shopper }}>
+      {theme && (
+        <style>{`:root{--pack-blush:${theme.blush};--pack-bubblegum:${theme.bubblegum};--pack-rose:${theme.rose}}`}</style>
+      )}
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-cream"
@@ -37,7 +54,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           Preview build. Anything marked with a dashed outline is a placeholder to replace before launch.
         </p>
       )}
-      <PackProvider>
+      <PackProvider initial={saved}>
         <CartProvider>
           {/* Patches drift behind everything above the footer. */}
           <div className="relative isolate">

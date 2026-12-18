@@ -71,13 +71,19 @@ export type ShopifySettings = {
 /** Customer sign-in options. The Google secret is stored encrypted. */
 export type CustomerSettings = { googleClientId: string; googleClientSecret: string };
 
+/** How the site sends emails (sign-up and password codes). The API key is stored encrypted. */
+export type EmailSettings = { provider: "" | "brevo" | "resend"; apiKey: string; fromEmail: string; fromName: string };
+
 export type Settings = {
   pack: PackSettings;
   content: ContentSettings;
   site: SiteSettings;
   shopify: ShopifySettings;
   customers: CustomerSettings;
+  email: EmailSettings;
 };
 
 /** The part of the settings the browser needs. No secrets. */
-export type PublicConfig = { pack: PackSettings; launchReady: boolean };
+/** `shopper` is the signed-in customer (first name and email), or null. */
+export type Shopper = { name: string; email: string };
+export type PublicConfig = { pack: PackSettings; launchReady: boolean; shopper?: Shopper | null };

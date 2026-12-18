@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef } fro
 import { pack } from "@/pack.config";
 import { colourOf, isValidChoice, type Strip, type StripChoice } from "@/lib/pack";
 import { setLiveFavicon } from "@/lib/favicon";
+import { encodePack, PACK_COOKIE, type SavedPack } from "@/lib/pack-cookie";
 
 /**
  * The single source of truth for the pack a customer is building.
@@ -92,19 +93,27 @@ export function usePack() {
   return ctx;
 }
 
-export function PackProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, makeInitial);
+/**
+ * `initial` is the pack saved in the shopper's cookie, read by the server, so
+ * the first paint already shows their own patches.
+ */
+export function PackProvider({ initial, children }: { initial?: SavedPack | null; children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, initial ?? null, (i) => i ?? makeInitial());
   const loaded = useRef(false);
 
   // The pack survives reloads and trips to the cart or checkout.
   useEffect(() => {
-    const saved = restore();
-    if (saved) dispatch({ type: "load", state: saved });
+    // Packs saved before the cookie existed are only in this browser's storage: bring them back once.
+    if (!initial) {
+      const saved = restore();
+      if (saved) dispatch({ type: "load", state: saved });
+    }
     loaded.current = true;
-  }, []);
+  }, [initial]);
   useEffect(() => {
     if (!loaded.current) return;
     try {
+      document.cookie = `${PACK_COOKIE}=${encodeURIComponent(encodePack(state))}; path=/; max-age=31536000; samesite=lax`;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       /* private mode or full storage: the pack just won't persist */

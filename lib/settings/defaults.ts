@@ -30,4 +30,5 @@ export const defaultSettings: Settings = {
     shopId: "",
   },
   customers: { googleClientId: "", googleClientSecret: "" },
+  email: { provider: "", apiKey: "", fromEmail: "", fromName: "PUPI" },
 };

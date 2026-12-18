@@ -62,20 +62,25 @@ async function saveCustomer(c: Customer) {
   await writeKey("customers", list);
 }
 
-export async function createCustomer(input: { email: string; name: string; password?: string; google?: string; marketing: boolean }) {
+export async function createCustomer(input: { email: string; name: string; password?: string; hash?: string; google?: string; marketing: boolean }) {
   const email = normalise(input.email);
   if (await findCustomer(email)) throw new Error("exists");
   const c: Customer = {
     id: randomBytes(8).toString("hex"),
     email,
     name: input.name.trim().slice(0, 80),
-    hash: input.password ? await hashPassword(input.password) : undefined,
+    hash: input.hash ?? (input.password ? await hashPassword(input.password) : undefined),
     google: input.google,
     marketing: input.marketing,
     createdAt: new Date().toISOString(),
   };
   await saveCustomer(c);
   return c;
+}
+
+/** Set a new password (after a reset code). */
+export async function setPassword(c: Customer, password: string) {
+  await saveCustomer({ ...c, hash: await hashPassword(password) });
 }
 
 export async function updateCustomer(c: Customer) {

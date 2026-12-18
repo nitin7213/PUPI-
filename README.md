@@ -63,9 +63,21 @@ Keys are stored encrypted and never sent to the browser. Until a store is connec
 
 ### Customer accounts
 
-Shoppers open their account from the person icon in the header (also at `/account`, or `/users`). They can create an account with their name, email and a password, or with Google once it's switched on in Admin → Customers. Signed-in shoppers see their orders (once Shopify's admin key is connected), can opt in or out of offer emails, and can delete their account. Their email is passed to Shopify so checkout fills it in, and each new account is also added to your Shopify customers.
+Shoppers open their account from the person icon in the header (also at `/account`, or `/users`). Once signed in, the header and cart greet them with "Hi, name".
 
-Accounts are kept with the site's other data (the `.data` folder on your computer, Redis when hosted), with passwords stored hashed. There's no "forgot password" email yet: that needs an email-sending service. Until then, shoppers who forget can use Google sign-in, or you can remove the account in Admin → Customers so they can create it again.
+- **Create an account:** name, email and a password, then a 6-digit code emailed to them to confirm the address. Passwords need at least 8 characters with a capital letter, a small letter, a number and a special character; the form shows a live checklist. Or "Sign up with Google" once it's switched on.
+- **Forgot password:** they get a 6-digit code by email and set a new password.
+- Signed-in shoppers see their orders (once Shopify's admin key is connected), can opt in or out of offer emails, and can delete their account. Their email is passed to Shopify so checkout fills it in, and each new account is also added to your Shopify customers.
+
+Codes work for 10 minutes and 5 tries; a new one can be sent after a minute, up to 5 an hour per email.
+
+**Sending the codes** needs an email service, set up in Admin → Customers → "Emails for sign-up codes": Brevo (sends from an email address you verify with them) or Resend (sends from your own domain). Both have a free plan. Until it's set up:
+- while testing on your computer (`npm run dev`), the code is shown on the page and printed in the terminal, marked "Test mode";
+- on the live site, creating an account by email is unavailable (Google sign-in still works).
+
+Accounts are kept with the site's other data (the `.data` folder on your computer, Redis when hosted), with passwords stored hashed.
+
+**Addresses:** Shopify's checkout asks for the delivery address and keeps it on the order and the Shopify customer record. Shoppers who use Shop Pay at checkout get their addresses remembered by Shop Pay. The site's own account page doesn't store addresses.
 
 ### Cookies
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
 import { ThemePatch } from "@/components/ThemePatch";
+import { useShopper } from "@/components/ConfigProvider";
 
 /**
  * No navigation bar: the page runs hero, pack builder, creators, questions.
@@ -13,6 +14,7 @@ import { ThemePatch } from "@/components/ThemePatch";
  */
 export function Header() {
   const { count, openCart } = useCart();
+  const shopper = useShopper();
   const row = useRef<HTMLElement>(null);
   const [scrolledPast, setScrolledPast] = useState(false);
   const label = `Open cart, ${count} ${count === 1 ? "item" : "items"}`;
@@ -37,14 +39,15 @@ export function Header() {
         <div className="-mr-2 flex items-center gap-1">
           <Link
             href="/account"
-            className="grid size-11 place-items-center rounded-full hover:bg-blush"
-            aria-label="Your account"
-            title="Your account"
+            className={`flex h-11 items-center gap-2 rounded-full hover:bg-blush ${shopper ? "px-3" : "w-11 justify-center"}`}
+            aria-label={shopper ? `Your account, signed in as ${shopper.name}` : "Your account"}
+            title={shopper ? shopper.email : "Your account"}
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" aria-hidden="true">
               <circle cx="12" cy="8.5" r="3.7" stroke="currentColor" strokeWidth="1.7" />
               <path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
             </svg>
+            {shopper && <span className="max-w-[9rem] truncate font-medium">Hi, {shopper.name}</span>}
           </Link>
           <button
             type="button"

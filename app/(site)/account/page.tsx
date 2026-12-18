@@ -15,8 +15,8 @@ const ERRORS: Record<string, string> = {
   "google-off": "Google sign-in isn't switched on yet. Use your email instead.",
 };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; welcome?: string; deleted?: string; tab?: string }> }) {
-  const { error, welcome, deleted, tab } = await searchParams;
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; welcome?: string; deleted?: string; tab?: string; reset?: string }> }) {
+  const { error, welcome, deleted, tab, reset } = await searchParams;
   const customer = await currentCustomer();
 
   if (!customer) {
@@ -55,6 +55,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <div className="wrap max-w-3xl py-16 md:py-24">
       <h1 className="display text-[clamp(2.5rem,6vw,5rem)]">{first ? `Hi, ${first}.` : "Your account"}</h1>
       {welcome && <p role="status" className="mt-6 rounded-2xl bg-blush px-5 py-4 font-medium">Welcome to PUPI. Your account is ready.</p>}
+      {reset && <p role="status" className="mt-6 rounded-2xl bg-blush px-5 py-4 font-medium">Your new password is saved, and you&apos;re signed in.</p>}
       <p className="mt-4 text-lg text-ink/80">Signed in as {customer.email}.</p>
 
       <section aria-labelledby="orders" className="mt-12">

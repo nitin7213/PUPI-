@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePack } from "@/components/pack/PackProvider";
 import { createStage, loadThree } from "@/components/patch/kit";
 import { colourOf } from "@/lib/pack";
+import { ShapeIcon } from "@/components/patch/ShapeIcon";
 import type { ShapeId } from "@/pack.config";
 
 type Look = { shape: ShapeId; colour: string; sheen: string; glass: boolean };
@@ -13,7 +14,9 @@ type Look = { shape: ShapeId; colour: string; sheen: string; glass: boolean };
  * - Leans toward the cursor and tips flat as you scroll.
  * - Draws a frame only while it is actually moving, then stops. The gentle
  *   idle float is a CSS transform, so it costs no rendering.
- * - three.js loads on demand; without WebGL a CSS disc stays in its place.
+ * - three.js loads on demand. Nothing shows until it's ready (no stand-in that
+ *   then changes), and the patch swells in. Without WebGL a flat patch in the
+ *   chosen shape shows instead.
  */
 export function PatchCanvas() {
   const { active } = usePack();
@@ -24,7 +27,7 @@ export function PatchCanvas() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(look);
   const apply = useRef<((look: Look) => void) | null>(null);
-  const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState<"loading" | "3d" | "flat">("loading");
 
   useEffect(() => {
     latest.current = look;
@@ -46,7 +49,8 @@ export function PatchCanvas() {
       try {
         stage = createStage(lib, cv);
       } catch {
-        return; // No WebGL: the CSS disc stays.
+        setMode("flat"); // No WebGL: a flat patch instead.
+        return;
       }
 
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -54,7 +58,7 @@ export function PatchCanvas() {
       const pointer = { x: 0, y: 0 };
       const current = { x: REST.x, y: REST.y };
       const FULL = 1.28; // resting size of the patch
-      let size = FULL;
+      let size = reduce ? FULL : 0.15; // swells up from a point on first show
       let scroll = 0;
       let visible = true;
       let raf = 0;
@@ -119,7 +123,7 @@ export function PatchCanvas() {
       window.addEventListener("scroll", onScroll, { passive: true });
       document.addEventListener("visibilitychange", invalidate);
       frame();
-      setReady(true);
+      setMode("3d");
 
       cleanup = () => {
         cancelAnimationFrame(raf);
@@ -131,6 +135,8 @@ export function PatchCanvas() {
         document.removeEventListener("visibilitychange", invalidate);
         stage.dispose();
       };
+    }, () => {
+      if (!disposed) setMode("flat"); // three.js failed to load
     });
 
     return () => {
@@ -142,20 +148,9 @@ export function PatchCanvas() {
   return (
     <div ref={wrap} className="bob relative aspect-square w-full" aria-hidden="true">
       {/* Soft contact shadow */}
-      <div className="absolute inset-x-[16%] bottom-[6%] h-[14%] rounded-[50%] bg-ink/20 blur-2xl" />
-      {/* CSS disc: shown until WebGL is ready, and kept if it never is. */}
-      <div
-        className={`absolute inset-[14%] rounded-full transition-opacity duration-500 ${ready ? "opacity-0" : "opacity-100"}`}
-        style={{
-          background:
-            "radial-gradient(circle at 50% 50%, rgba(255,255,255,.9) 0 16%, rgba(255,255,255,0) 34%), radial-gradient(circle at 32% 26%, rgba(255,255,255,.75), color-mix(in srgb, var(--color-blush) 70%, transparent) 45%, color-mix(in srgb, var(--color-bubblegum) 60%, transparent))",
-          boxShadow: "inset 0 0 0 1px rgba(255,255,255,.7)",
-        }}
-      />
-      <canvas
-        ref={canvas}
-        className={`absolute inset-0 size-full transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}
-      />
+      <div className={`absolute inset-x-[16%] bottom-[6%] h-[14%] rounded-[50%] bg-ink/20 blur-2xl transition-opacity duration-500 ${mode === "loading" ? "opacity-0" : "opacity-100"}`} />
+      {mode === "flat" && <ShapeIcon shape={look.shape} fill={look.sheen} className="absolute inset-[14%] size-[72%]" />}
+      <canvas ref={canvas} className={`absolute inset-0 size-full transition-opacity duration-300 ${mode === "3d" ? "opacity-100" : "opacity-0"}`} />
     </div>
   );
 }

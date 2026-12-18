@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { removeCustomer, saveGoogle } from "@/app/admin/actions";
+import { removeCustomer, saveEmail, saveGoogle, sendTestEmail } from "@/app/admin/actions";
 import type { CustomerSummary } from "@/lib/customers";
 import { Card, Field, inputCls, primaryBtn, smallBtn, Status, useSave } from "./ui";
 
@@ -105,6 +105,88 @@ export function GoogleSetup({ clientId, hasSecret, callback, origin }: { clientI
           <button type="button" className={smallBtn} onClick={() => save.run(() => saveGoogle("", "", true))}>
             Switch off
           </button>
+        )}
+        <Status state={save.state} />
+      </div>
+    </Card>
+  );
+}
+
+type EmailProps = { provider: "" | "brevo" | "resend"; hasKey: boolean; fromEmail: string; fromName: string; testMode: boolean };
+
+/** Where sign-up and password-reset codes are sent from. */
+export function EmailSetup({ provider, hasKey, fromEmail, fromName, testMode }: EmailProps) {
+  const [p, setP] = useState<"brevo" | "resend">(provider || "brevo");
+  const [key, setKey] = useState("");
+  const [from, setFrom] = useState(fromEmail);
+  const [nameV, setNameV] = useState(fromName || "PUPI");
+  const save = useSave();
+  const on = Boolean(provider && hasKey && fromEmail);
+  return (
+    <Card
+      title={`Emails for sign-up codes: ${on ? "on" : "off"}`}
+      description={
+        <>
+          When a shopper creates an account or forgets their password, the site emails them a 6-digit code. Sending needs
+          an email service; both of these have a free plan.{" "}
+          {!on &&
+            (testMode
+              ? "Until this is set up, while you test on your computer the code is shown on screen instead of emailed."
+              : "Until this is set up, shoppers can't create an account by email (Google sign-in still works).")}
+        </>
+      }
+    >
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold">Email service</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["brevo", "Brevo", "brevo.com. Sends from an email address you verify with them, so no website domain is needed. API key: Settings → SMTP & API → API keys."],
+              ["resend", "Resend", "resend.com. Sends from your own domain once you verify it there (until then, only to your own email). API key: API Keys."],
+            ] as const
+          ).map(([id, label, hint]) => (
+            <label key={id} className={`flex cursor-pointer gap-3 rounded-2xl p-4 ring-1 ${p === id ? "ring-2 ring-ink" : "ring-[color-mix(in_srgb,var(--color-ink)_18%,transparent)]"}`}>
+              <input type="radio" name="email-provider" className="mt-1 accent-[var(--color-ink)]" checked={p === id} onChange={() => setP(id)} />
+              <span>
+                <span className="block font-semibold">{label}</span>
+                <span className="mt-1 block text-sm leading-snug text-ink/70">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="API key" hint={hasKey ? "Saved. Leave empty to keep it." : undefined}>
+          <input className={inputCls} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
+        </Field>
+        <Field label="Send from (email)" hint={p === "brevo" ? "Must be verified in Brevo as a sender." : "Must be on a domain verified in Resend."}>
+          <input className={inputCls} type="email" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="hello@yourdomain.com" />
+        </Field>
+        <Field label="Sender name">
+          <input className={inputCls} value={nameV} onChange={(e) => setNameV(e.target.value)} />
+        </Field>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={primaryBtn}
+          disabled={save.busy}
+          onClick={async () => {
+            const r = await save.run(() => saveEmail({ provider: p, apiKey: key, fromEmail: from, fromName: nameV }));
+            if (r.ok) setKey("");
+          }}
+        >
+          Save
+        </button>
+        {on && (
+          <>
+            <button type="button" className={smallBtn} disabled={save.busy} onClick={() => save.run(() => sendTestEmail())}>
+              Send me a test email
+            </button>
+            <button type="button" className={smallBtn} disabled={save.busy} onClick={() => save.run(() => saveEmail({ provider: "", apiKey: "", fromEmail: "", fromName: "" }, true))}>
+              Switch off
+            </button>
+          </>
         )}
         <Status state={save.state} />
       </div>
