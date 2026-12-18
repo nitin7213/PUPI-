@@ -280,11 +280,24 @@ export async function savePack(input: PackSettings): Promise<Result> {
       headline: str(c.headline, 80),
       hex: ("#" + c.hex.replace("#", "")).toUpperCase(),
       glass: !!c.glass,
+      nude: !!c.nude,
       popular: !!c.popular,
       enabled: c.enabled !== false,
       soldOut: !!c.soldOut,
     });
   }
+  const caseIds = new Set<string>();
+  const cases = [];
+  for (const c of (input.cases ?? []).slice(0, 12)) {
+    const label = str(c.label, 20);
+    if (!label) return fail("Every case colour needs a name.");
+    if (!isHex(c.hex)) return fail(`Pick a colour for the ${label} case.`);
+    let id = c.id && /^[a-z0-9-]+$/.test(c.id) ? c.id : slug(label) || "case";
+    while (caseIds.has(id)) id += "-2";
+    caseIds.add(id);
+    cases.push({ id, label, hex: ("#" + c.hex.replace("#", "")).toUpperCase(), popular: !!c.popular, enabled: c.enabled !== false, soldOut: !!c.soldOut });
+  }
+  if (!cases.some((c) => c.enabled && !c.soldOut)) return fail("Keep at least one case colour shown and in stock.");
   if (!sizes.some((s) => s.enabled)) return fail("Turn on at least one size.");
   if (!shapes.some((s) => s.enabled)) return fail("Turn on at least one shape.");
   if (!colours.some((c) => c.enabled)) return fail("Turn on at least one colour.");
@@ -301,11 +314,14 @@ export async function savePack(input: PackSettings): Promise<Result> {
       minStrips,
       maxStrips,
       patchesPerStrip: int(input.patchesPerStrip, 1, 60, 12),
+      patchesPerSheet: int(input.patchesPerSheet, 1, int(input.patchesPerStrip, 1, 60, 12), 4),
       popularLabel: str(input.popularLabel, 20) || "Bestseller",
       pricing: { currencyCode: "INR", perStrip: int(input.pricing?.perStrip, 1, 1000000, 1200), discounts },
       sizes,
       shapes,
       colours,
+      cases,
+      nudeAdded: true,
     });
     refreshSite();
     const cfg = await getShopifyConfig();

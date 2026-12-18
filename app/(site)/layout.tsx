@@ -39,7 +39,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   } catch {}
   // Colour the page for the shopper's own pack before any script runs.
   const active = saved?.strips.find((s) => s.id === saved.activeId);
-  const theme = active ? colourOf(active).theme : null;
+  const theme = active ? colourOf(active).ui : null;
   const customer = await currentCustomer().catch(() => null);
   const admin = await currentAdmin().catch(() => null);
   const shopper = customer ? { name: customer.name.split(/\s+/)[0] || customer.email.split("@")[0], email: customer.email } : null;

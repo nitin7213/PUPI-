@@ -6,6 +6,8 @@
   --color-cream: #fff8f5;
   --color-ink: #242024;
   --color-rose: #d8a5b7;
+  /* the logo colour; it never follows the pack */
+  --color-plum: #8e3e58;
 
   --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -37,6 +39,7 @@
   --color-cream: #211a1e;
   --color-ink: #fff4f6;
   --color-rose: color-mix(in srgb, var(--pack-rose, #d8a5b7) 80%, #fff);
+  --color-plum: #f2b6ca;
 }
 :root[data-theme="dark"] .btn-ink:hover:not(:disabled) {
   background: #e9dce1;
@@ -50,6 +53,7 @@
     --color-cream: #211a1e;
     --color-ink: #fff4f6;
     --color-rose: color-mix(in srgb, var(--pack-rose, #d8a5b7) 80%, #fff);
+    --color-plum: #f2b6ca;
   }
   :root:not([data-theme="light"]) .btn-ink:hover:not(:disabled) {
     background: #e9dce1;
@@ -401,13 +405,25 @@ html[data-consent] .floating-actions {
  * --hero-rest is roughly everything in the hero except the wordmark; the
  * wordmark (about 3.1 times as wide as it is tall) gets the height that's left.
  */
+/* The headline's size: small enough that "Wear with confidence." stays on one line. */
+:root {
+  --hero-title: clamp(1.9rem, 9vw, 3.4rem);
+}
+@media (min-width: 768px) {
+  :root {
+    --hero-title: clamp(2.2rem, 4.9vw, 4.6rem);
+  }
+}
+.hero-title {
+  font-size: var(--hero-title);
+}
 .hero-word {
-  --hero-rest: calc(1.9 * clamp(2.75rem, 7vw, 6rem) + 25.5rem); /* phones: room for the floating cart under the button */
+  --hero-rest: calc(1.9 * var(--hero-title) + 25.5rem); /* phones: room for the floating cart under the button */
   max-width: max(16rem, calc((100svh - var(--chrome, 4rem) - var(--hero-rest)) * 3.1));
 }
 @media (min-width: 768px) {
   .hero-word {
-    --hero-rest: calc(9rem + max(1.9 * clamp(2.75rem, 7vw, 6rem), 10.5rem));
+    --hero-rest: calc(9rem + max(1.9 * var(--hero-title), 10.5rem));
   }
 }
 .belt:hover .belt-track {
@@ -429,5 +445,12 @@ html[data-consent] .floating-actions {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .creator-media {
     filter: brightness(0.72) saturate(0.9);
+  }
+}
+
+/* Phones: unpicked options in the builder let the drifting patches show through, so the patches being designed stay in view. */
+@media (max-width: 767px) {
+  .glassy:not(:has(input:checked)) {
+    background-color: color-mix(in srgb, var(--color-cream) 55%, transparent);
   }
 }

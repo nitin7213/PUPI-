@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
 import { ThemePatch } from "@/components/ThemePatch";
+import { Logo } from "@/components/ui/Logo";
 import { useAdmin, useShopper } from "@/components/ConfigProvider";
 
 /**
@@ -32,8 +33,8 @@ export function Header({ offer }: { offer?: React.ReactNode }) {
     <>
       <header ref={row} className="wrap flex h-16 items-center justify-between gap-2 sm:gap-4">
         <div className="-ml-1 flex shrink-0 items-center gap-1.5">
-          <Link href="/" className="px-1 text-2xl font-extrabold tracking-tight" aria-label="PUPI home">
-            PUPI
+          <Link href="/" className="px-1 text-plum" aria-label="PUPI home">
+            <Logo className="h-8 w-auto" tm />
           </Link>
           <ThemePatch className="hover:bg-blush" />
         </div>

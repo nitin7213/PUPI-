@@ -2,12 +2,14 @@
 
 import { usePack } from "@/components/pack/PackProvider";
 import { ShapeIcon } from "@/components/patch/ShapeIcon";
-import { colourOf, describeChoice } from "@/lib/pack";
+import { caseOf, colourOf, describeChoice } from "@/lib/pack";
 import { pack } from "@/pack.config";
+import { CaseSwatch } from "@/components/ui/CaseSwatch";
 
 /** What's in the pack so far, strip by strip, with edit and remove. */
 export function PackSummary() {
-  const { strips, active, select, remove, canRemove } = usePack();
+  const { strips, active, select, remove, canRemove, caseId } = usePack();
+  const kase = caseOf(caseId);
   return (
     <section aria-labelledby="pack-summary" className="border-t border-ink/15 pt-5">
       <h3 id="pack-summary" className="text-xl font-bold tracking-tight md:text-2xl">
@@ -53,8 +55,16 @@ export function PackSummary() {
           );
         })}
       </ol>
-      <p className="mt-3 text-sm text-ink/70">
-        {strips.length} strips of {pack.patchesPerStrip} patches. A pack holds {pack.minStrips} to {pack.maxStrips} strips.
+      <p className="mt-3 flex items-center gap-2 font-semibold">
+        <CaseSwatch hex={kase.hex} logo={kase.logo} className="size-10 rounded-xl" />
+        <span className="leading-tight">
+          {kase.label} case
+          <span className="block text-sm font-normal text-ink/70">Free with every pack. Holds a sheet of {pack.patchesPerSheet}, with a mirror.</span>
+        </span>
+      </p>
+      <p className="mt-2 text-sm text-ink/70">
+        {strips.length} strips of {pack.patchesPerStrip} patches, {strips.length * pack.sheetsPerStrip} sheets of {pack.patchesPerSheet} in all. A pack holds{" "}
+        {pack.minStrips} to {pack.maxStrips} strips.
       </p>
     </section>
   );

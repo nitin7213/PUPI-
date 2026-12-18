@@ -11,18 +11,25 @@ export type ColourOption = {
   label: string;
   headline: string;
   hex: string;
-  /** see-through patch (Clear) */
+  /** see-through patch (Clear): shown under "Barely there" */
   glass?: boolean;
+  /** a skin tone: shown under "pupi nude" (the rest are "Be pupi bold") */
+  nude?: boolean;
   popular?: boolean;
   enabled?: boolean;
   soldOut?: boolean;
 };
+
+/** A colour for the PUPI case, the compact the sheets go in. Picked once per pack. */
+export type CaseOption = { id: string; label: string; hex: string; popular?: boolean; enabled?: boolean; soldOut?: boolean };
 
 export type PackSettings = {
   confirmed: boolean;
   minStrips: number;
   maxStrips: number;
   patchesPerStrip: number;
+  /** A strip comes as small sheets of this many patches, the number the case holds (4). */
+  patchesPerSheet: number;
   popularLabel: string;
   pricing: {
     currencyCode: string;
@@ -32,6 +39,9 @@ export type PackSettings = {
   sizes: SizeOption[];
   shapes: ShapeOption[];
   colours: ColourOption[];
+  cases: CaseOption[];
+  /** set once the pupi nude skin tones have been added to a saved colour list */
+  nudeAdded?: boolean;
 };
 
 export type CreatorMedia =

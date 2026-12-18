@@ -9,6 +9,15 @@ export const sizeOf = (c: StripChoice) => pack.sizes.find((s) => s.id === c.size
 const shapeOf = (c: StripChoice) => pack.shapes.find((s) => s.id === c.shape) ?? pack.shapes[0];
 export const colourOf = (c: StripChoice) => pack.colours.find((s) => s.id === c.colour) ?? pack.colours[0];
 
+/* ---------------- the case ---------------- */
+
+/** The case colour a pack comes with. Unknown ids fall back to the default case. */
+export const caseOf = (id: string | undefined) => pack.cases.find((c) => c.id === id) ?? pack.cases.find((c) => c.id === pack.defaults.case) ?? pack.cases[0];
+export const isValidCase = (id: unknown): id is string => typeof id === "string" && pack.cases.some((c) => c.id === id);
+
+/** A whole pack: its strips and the colour of its case. */
+export type PackDesign = { strips: StripChoice[]; case: string };
+
 export function isValidChoice(c: unknown): c is StripChoice {
   if (!c || typeof c !== "object") return false;
   const { size, shape, colour } = c as Record<string, unknown>;
@@ -40,12 +49,15 @@ export function describeChoice(c: StripChoice) {
 
 /* ---------------- the pack as one bundle ---------------- */
 
-export const packKey = (strips: StripChoice[]) => strips.map(choiceKey).join(";");
+/** "pink~10mm|heart|pink;8mm|star|clear;…": the case colour, then every strip. */
+export const packKey = (d: PackDesign) => `${d.case}~${d.strips.map(choiceKey).join(";")}`;
 
-export function packFromKey(key: string): StripChoice[] | null {
-  const strips = key.split(";").map(choiceFromKey);
+export function packFromKey(key: string): PackDesign | null {
+  // Packs saved before cases existed have no "~": they get the default case.
+  const [caseId, rest] = key.includes("~") ? key.split("~", 2) : [pack.defaults.case, key];
+  const strips = rest.split(";").map(choiceFromKey);
   return strips.length >= pack.minStrips && strips.length <= pack.maxStrips && strips.every(Boolean)
-    ? (strips as StripChoice[])
+    ? { strips: strips as StripChoice[], case: caseOf(caseId).id }
     : null;
 }
 
@@ -55,16 +67,19 @@ export function packFromKey(key: string): StripChoice[] | null {
  * strip. `_pack` is machine-readable; Shopify checkout hides keys starting
  * with an underscore from the customer.
  */
-export function packAttributes(strips: StripChoice[]): Attribute[] {
+export function packAttributes(d: PackDesign): Attribute[] {
+  const { strips } = d;
   return [
+    { key: "Case", value: caseOf(d.case).label },
     { key: "Strips", value: String(strips.length) },
     { key: "Patches", value: String(strips.length * pack.patchesPerStrip) },
+    { key: "Sheets", value: `${strips.length * pack.sheetsPerStrip} sheets of ${pack.patchesPerSheet}` },
     ...strips.map((s, i) => ({ key: `Strip ${i + 1}`, value: describeChoice(s) })),
-    { key: "_pack", value: packKey(strips) },
+    { key: "_pack", value: packKey(d) },
   ];
 }
 
-export function packFromAttributes(attributes: Attribute[]): StripChoice[] | null {
+export function packFromAttributes(attributes: Attribute[]): PackDesign | null {
   const key = attributes.find((a) => a.key === "_pack")?.value;
   return key ? packFromKey(key) : null;
 }

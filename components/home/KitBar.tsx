@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/components/cart/CartProvider";
 import { usePack } from "@/components/pack/PackProvider";
 import { formatMoney } from "@/lib/format";
-import { quote, soldOutPart } from "@/lib/pack";
+import { caseOf, quote, soldOutPart } from "@/lib/pack";
 import { pack } from "@/pack.config";
 import type { Product } from "@/lib/shopify/types";
 
@@ -14,7 +14,7 @@ import type { Product } from "@/lib/shopify/types";
  * It hides once the full buy box is on screen.
  */
 export function KitBar({ product }: { product: Product }) {
-  const { strips } = usePack();
+  const { strips, caseId, design } = usePack();
   const { add, pending } = useCart();
   const [show, setShow] = useState(false);
 
@@ -54,7 +54,7 @@ export function KitBar({ product }: { product: Product }) {
   }, []);
 
   const { variant, price } = quote(product, strips.length);
-  const available = Boolean(variant?.availableForSale) && !strips.some((st) => soldOutPart(st));
+  const available = Boolean(variant?.availableForSale) && !strips.some((st) => soldOutPart(st)) && !caseOf(caseId).soldOut;
 
   return (
     <div
@@ -75,7 +75,7 @@ export function KitBar({ product }: { product: Product }) {
           type="button"
           tabIndex={show ? 0 : -1}
           disabled={pending || !available}
-          onClick={() => add(strips.map(({ size, shape, colour }) => ({ size, shape, colour })))}
+          onClick={() => add(design)}
           className="h-12 cursor-pointer rounded-[1.1rem] bg-cream px-5 font-semibold text-ink disabled:opacity-50"
         >
           {pending ? "Adding" : "Add to cart"}

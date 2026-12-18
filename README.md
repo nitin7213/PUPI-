@@ -4,7 +4,9 @@ A custom single-page storefront for PUPI (Protective Ultra-thin Patch Indicator)
 
 The homepage runs: hero, pack builder, creators, questions, then a footer with one thin line of policy links. There is no navigation bar.
 
-Customers build their own pack: each strip of 12 patches gets its own size, shape and colour. The site palette and the hero patch follow the strip being designed; the patches drifting behind the whole site mix every strip in the pack.
+Customers build their own pack: each strip of 12 patches gets its own size, shape and colour. A strip ships as 3 sheets of 4, the amount the PUPI case holds, and every pack comes with one case in a colour the customer picks (step 4 in the builder). The site palette and the hero patch follow the strip being designed; the patches drifting behind the whole site mix every strip in the pack. The box, the case and the logo keep their own colours.
+
+The pack preview shows each strip as a bundle of sheets standing in a box in the case colour, with the pupi logo, plus the case closed and open (to show the mirror). The header and the box use the pupi logo (`components/ui/Logo.tsx`), traced from the brand artwork.
 
 In the builder, a strip can be removed with the × on its chip while the pack has more than 3 strips. Options with the badge switched on in Admin → Pack & prices (10 mm, Heart and Pink to start) carry a "Bestseller" badge. On phones, a bar with the pack price and Add to cart stays at the bottom while someone is designing, and steps aside once the full buy box is on screen.
 
@@ -33,7 +35,7 @@ Everything about the shop is run from the admin, without touching code. Admins s
 | --- | --- |
 | Overview | A launch checklist, and (with Shopify connected) sales for the last 30 days: revenue, orders, packs, strips, the most picked shapes, colours and sizes, and recent orders. |
 | Shopify | Connect your store by pasting its address and keys, check the connection, and create the PUPI product in Shopify in one click, with every pack size priced. |
-| Pack & prices | Sizes, shapes, colours (with a colour picker) in the order they show on the shop (Up and Down to reorder), Bestseller badges, "In stock" switches (out-of-stock options show greyed out), price per strip, pack discounts, fewest and most strips. Shows the price of every pack size. "Update prices in Shopify" copies them to Shopify. |
+| Pack & prices | Sizes, shapes, colours (with a colour picker), case colours, patches per sheet in the order they show on the shop (Up and Down to reorder), Bestseller badges, "In stock" switches (out-of-stock options show greyed out), price per strip, pack discounts, fewest and most strips. Shows the price of every pack size. "Update prices in Shopify" copies them to Shopify. |
 | Stock | Packs in stock for each pack size, or no stock tracking. (Individual sizes, shapes and colours are marked out of stock in Pack & prices.) |
 | Coupons | Discount codes for the cart: % or ₹ off, minimum order, last day, on/off. Sent to Shopify once it's connected. |
 | Banner | The offer shown in the header, with its coupon. |
@@ -105,7 +107,7 @@ A pack is sold as **one bundle**: 3 to 12 strips of 12 patches, each strip with 
 - Each variant's **price** is the pack price for that many strips, and its **compare-at price** is strips x the single-strip price, from Admin → Pack & prices. The site shows Shopify's prices, the struck-through full price and the % off, and works out the "Add a strip" hint from them, so once connected Shopify is what customers pay. After changing prices in the admin, press "Update prices in Shopify".
 - Stock is tracked for packs, not per design.
 
-Each strip's design travels with the cart line as line-item properties (`Strips`, `Patches`, `Strip 1` … `Strip 12`), which show on the order in Shopify admin for whoever packs it. A hidden `_pack` property lets the site redraw the pack in the cart.
+Each strip's design travels with the cart line as line-item properties (`Case`, `Strips`, `Patches`, `Sheets`, `Strip 1` … `Strip 12`), which show on the order in Shopify admin for whoever packs it. A hidden `_pack` property lets the site redraw the pack in the cart.
 
 The server re-checks every pack before it touches the cart (`app/actions/cart.ts`): designs must be on sale in Pack & prices, and the variant for that strip count must exist and be in stock.
 
@@ -130,7 +132,7 @@ The pincode check under the buy buttons validates a 6-digit Indian pincode and s
 
 Work through Admin → Overview. Placeholders show with a dashed outline and search engines are kept away until you switch "The shop is live" on in Store details. Two things the admin can't do for you:
 
-- Replace the packaging illustration (`components/home/PackFan.tsx`) and match the 3D patch shapes and colours (`components/patch/kit.ts`, `lib/shapes.ts`) to the final product.
+- Replace the packaging illustration (`components/home/PackCase.tsx`) and match the 3D patch shapes and colours (`components/patch/kit.ts`, `lib/shapes.ts`) to the final product.
 - Have the policies and product claims reviewed against your manufacturer's documentation and Indian cosmetics labelling rules. The copy makes no medical claims and says the indicator shows absorption, not healing.
 
 ## What's where

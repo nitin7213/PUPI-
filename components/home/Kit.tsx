@@ -22,7 +22,8 @@ export function Kit({ result }: { result: ProductResult }) {
   const product = result.status === "ok" ? result.product : null;
   const specs = [
     ...site.specs.slice(0, 1),
-    { label: "Patches per strip", value: String(pack.patchesPerStrip) },
+    { label: "Each strip", value: `${pack.patchesPerStrip} patches, as ${pack.sheetsPerStrip} sheets of ${pack.patchesPerSheet}` },
+    { label: "Case", value: `Holds one sheet of ${pack.patchesPerSheet}, in ${pack.cases.length} colours` },
     { label: "Sizes", value: pack.sizes.map((s) => s.label).join(", ") },
     ...site.specs.slice(1),
   ];

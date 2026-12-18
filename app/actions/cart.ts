@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { getCommerce, loadProduct } from "@/lib/commerce";
-import { isValidChoice, packAttributes, quote, soldOutPart, type StripChoice } from "@/lib/pack";
+import { caseOf, isValidCase, isValidChoice, packAttributes, quote, soldOutPart, type StripChoice } from "@/lib/pack";
 import { pack } from "@/pack.config";
 import { secureCookies } from "@/lib/server/cookies";
 import { currentCustomer } from "@/lib/customers";
@@ -39,8 +39,10 @@ async function save(cart: Cart) {
  * Everything is re-checked here; the browser's word is never taken for which
  * designs exist, what the pack costs or whether it is in stock.
  */
-async function packLine(input: unknown): Promise<{ line: LineInput } | { error: string }> {
+async function packLine(design: unknown): Promise<{ line: LineInput } | { error: string }> {
   await getSettings(); // live pack options and limits
+  const d = (design && typeof design === "object" ? design : {}) as { strips?: unknown; case?: unknown };
+  const input = d.strips;
   if (
     !Array.isArray(input) ||
     input.length < pack.minStrips ||
@@ -55,10 +57,12 @@ async function packLine(input: unknown): Promise<{ line: LineInput } | { error: 
   const strips = (input as StripChoice[]).map(({ size, shape, colour }) => ({ size, shape, colour }));
   const soldOut = strips.map((st, i) => ({ i, part: soldOutPart(st) })).find((x) => x.part);
   if (soldOut) return { error: `Strip ${soldOut.i + 1}: ${soldOut.part} is out of stock. Change it to continue.` };
+  if (!isValidCase(d.case)) return { error: "Pick a colour for your case." };
+  if (caseOf(d.case).soldOut) return { error: `The ${caseOf(d.case).label.toLowerCase()} case is out of stock. Pick another colour.` };
   const { variant } = quote(result.product, strips.length);
   if (!variant) return { error: `A ${strips.length}-strip pack isn't available. Add or remove a strip.` };
   if (!variant.availableForSale) return { error: "PUPI is sold out right now." };
-  return { line: { variantId: variant.id, quantity: 1, attributes: packAttributes(strips) } };
+  return { line: { variantId: variant.id, quantity: 1, attributes: packAttributes({ strips, case: d.case }) } };
 }
 
 export async function loadCart(): Promise<CartResult> {
@@ -72,10 +76,10 @@ export async function loadCart(): Promise<CartResult> {
   }
 }
 
-export async function addPack(strips: unknown): Promise<CartResult> {
+export async function addPack(design: unknown): Promise<CartResult> {
   try {
     const commerce = await getCommerce();
-    const built = await packLine(strips);
+    const built = await packLine(design);
     if ("error" in built) return { ok: false, error: built.error };
     const id = await readId();
     // A stored cart can expire or complete at Shopify; start a new one if so.
@@ -164,10 +168,10 @@ export async function removeDiscountCode(code: string): Promise<CartResult> {
 }
 
 /** Buy now: a fresh cart holding just this pack, straight to Shopify checkout. The saved cart is left alone. */
-export async function buyPackNow(strips: unknown): Promise<CheckoutResult> {
+export async function buyPackNow(design: unknown): Promise<CheckoutResult> {
   try {
     const commerce = await getCommerce();
-    const built = await packLine(strips);
+    const built = await packLine(design);
     if ("error" in built) return { ok: false, error: built.error };
     const cart = await commerce.createCart([built.line], (await currentCustomer())?.email);
     if (!cart.checkoutUrl) {

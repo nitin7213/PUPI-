@@ -52,8 +52,9 @@ const times = (m: Money, n: number): Money => ({ amount: String(Number(m.amount)
 
 async function build(state: DemoState): Promise<Cart> {
   const lines = Object.entries(state.l).flatMap(([key, quantity]) => {
-    const strips = packFromKey(key);
-    if (!strips || !(quantity > 0)) return [];
+    const design = packFromKey(key);
+    if (!design || !(quantity > 0)) return [];
+    const { strips } = design;
     return [
       {
         id: key,
@@ -63,7 +64,7 @@ async function build(state: DemoState): Promise<Cart> {
         productTitle: "PUPI",
         image: null,
         total: times(configPrice(strips.length), quantity),
-        attributes: packAttributes(strips),
+        attributes: packAttributes(design),
       },
     ];
   });
@@ -93,9 +94,9 @@ export const createCart = async (lines: LineInput[], _email?: string): Promise<C
 export async function addLines(cartId: string, lines: LineInput[]): Promise<Cart> {
   const state = decode(cartId);
   for (const l of lines) {
-    const strips = packFromAttributes(l.attributes ?? []);
-    if (!strips) continue;
-    const key = packKey(strips);
+    const design = packFromAttributes(l.attributes ?? []);
+    if (!design) continue;
+    const key = packKey(design);
     if (!(key in state.l) && Object.keys(state.l).length >= MAX_LINES) continue;
     state.l[key] = Math.min(10, (state.l[key] ?? 0) + l.quantity);
   }

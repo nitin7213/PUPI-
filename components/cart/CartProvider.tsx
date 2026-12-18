@@ -10,7 +10,7 @@ import {
   setLineQuantity,
   type CartResult,
 } from "@/app/actions/cart";
-import type { StripChoice } from "@/lib/pack";
+import type { PackDesign } from "@/lib/pack";
 import { track } from "@/lib/analytics";
 import type { Cart } from "@/lib/shopify/types";
 
@@ -24,8 +24,8 @@ type CartContext = {
   notice: string | null;
   openCart: () => void;
   closeCart: () => void;
-  /** Add a built pack to the cart as one bundle. */
-  add: (strips: StripChoice[]) => Promise<boolean>;
+  /** Add a built pack (its strips and case) to the cart as one bundle. */
+  add: (design: PackDesign) => Promise<boolean>;
   setQuantity: (lineId: string, quantity: number) => Promise<boolean>;
   applyCode: (code: string) => Promise<boolean>;
   removeCode: (code: string) => Promise<boolean>;
@@ -83,14 +83,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         track("view_cart");
       },
       closeCart: () => setOpen(false),
-      add: async (strips) => {
-        const payload = strips.map(({ size, shape, colour }) => ({ size, shape, colour }));
+      add: async (design) => {
+        const payload = { strips: design.strips.map(({ size, shape, colour }) => ({ size, shape, colour })), case: design.case };
         primeSound(); // unlock audio while still inside the click
         const ok = await run(() => addPack(payload));
         if (ok) {
           playPupi();
           setOpen(true);
-          track("add_to_cart", { items: [{ item_name: "PUPI", item_variant: `${payload.length} strips`, quantity: 1 }] });
+          track("add_to_cart", { items: [{ item_name: "PUPI", item_variant: `${payload.strips.length} strips`, quantity: 1 }] });
         }
         return ok;
       },

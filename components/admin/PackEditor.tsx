@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { savePack, syncPrices } from "@/app/admin/actions";
 import { ShapeIcon } from "@/components/patch/ShapeIcon";
 import { formatMoney } from "@/lib/format";
-import type { ColourOption, PackSettings, SizeOption } from "@/lib/settings/types";
+import type { CaseOption, ColourOption, PackSettings, SizeOption } from "@/lib/settings/types";
 import { Card, Field, inputCls, move, RowControls, SaveBar, smallBtn, Status, Toggle, useSave } from "./ui";
 
 const num = (v: string) => (v === "" ? 0 : Number(v));
@@ -16,6 +16,7 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
   const set = (patch: Partial<PackSettings>) => setP((x) => ({ ...x, ...patch }));
   const setSize = (i: number, patch: Partial<SizeOption>) => set({ sizes: p.sizes.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const setColour = (i: number, patch: Partial<ColourOption>) => set({ colours: p.colours.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const setCase = (i: number, patch: Partial<CaseOption>) => set({ cases: p.cases.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
 
   // The price of every pack size, worked out the same way the shop does.
   const table = useMemo(() => {
@@ -45,6 +46,9 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
           </Field>
           <Field label="Patches on each strip">
             <input className={inputCls} type="number" min={1} value={p.patchesPerStrip} onChange={(e) => set({ patchesPerStrip: num(e.target.value) })} />
+          </Field>
+          <Field label="Patches on each sheet" hint="How many the case holds. 12 patches in sheets of 4 is 3 sheets a strip.">
+            <input className={inputCls} type="number" min={1} max={p.patchesPerStrip} value={p.patchesPerSheet} onChange={(e) => set({ patchesPerSheet: num(e.target.value) })} />
           </Field>
         </div>
 
@@ -169,7 +173,7 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
         </ul>
       </Card>
 
-      <Card title="Colours" description="In the order they show on the shop (Up and Down to reorder). Each colour also recolours the whole site while a customer designs with it. Out-of-stock colours show greyed out.">
+      <Card title="Colours" description="In the order they show on the shop (Up and Down to reorder). See-through colours show under “Barely there”, skin tones under “pupi nude”, and the rest under “Be pupi bold”. Each colour also recolours the whole site while a customer designs with it. Out-of-stock colours show greyed out.">
         <ul className="space-y-3">
           {p.colours.map((c, i) => (
             <li key={i} className="grid gap-3 rounded-2xl p-3 ring-1 ring-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] sm:grid-cols-[auto_1fr_2fr]">
@@ -187,6 +191,7 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
                 <Toggle checked={!c.soldOut} onChange={(v) => setColour(i, { soldOut: !v })} label="In stock" />
                 <Toggle checked={!!c.popular} onChange={(v) => setColour(i, { popular: v })} label="Badge" />
                 <Toggle checked={!!c.glass} onChange={(v) => setColour(i, { glass: v })} label="See-through" />
+                <Toggle checked={!!c.nude} onChange={(v) => setColour(i, { nude: v })} label="Skin tone (pupi nude)" />
                 <div className="ml-auto">
                   <RowControls index={i} count={p.colours.length} label={c.label} onMove={(to) => set({ colours: move(p.colours, i, to) })} onRemove={() => set({ colours: p.colours.filter((_, j) => j !== i) })} />
                 </div>
@@ -196,6 +201,32 @@ export function PackEditor({ initial, canSyncShopify }: { initial: PackSettings;
         </ul>
         <button type="button" className={`${smallBtn} mt-3`} onClick={() => set({ colours: [...p.colours, { id: "", label: "New colour", headline: "", hex: "#F7C873" }] })}>
           Add a colour
+        </button>
+      </Card>
+
+      <Card title="Case colours" description="Every pack comes with one PUPI case; customers pick its colour. The case keeps its own colour whatever patch colour they choose. In the order they show on the shop.">
+        <ul className="space-y-3">
+          {p.cases.map((c, i) => (
+            <li key={i} className="grid gap-3 rounded-2xl p-3 ring-1 ring-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] sm:grid-cols-[auto_1fr_auto]">
+              <Field label="Colour">
+                <input type="color" className="h-11 w-16 cursor-pointer rounded-xl" value={c.hex} onChange={(e) => setCase(i, { hex: e.target.value })} />
+              </Field>
+              <Field label="Name">
+                <input className={inputCls} value={c.label} onChange={(e) => setCase(i, { label: e.target.value })} />
+              </Field>
+              <div className="flex flex-col justify-end">
+                <RowControls index={i} count={p.cases.length} label={c.label} onMove={(to) => set({ cases: move(p.cases, i, to) })} onRemove={() => set({ cases: p.cases.filter((_, j) => j !== i) })} />
+              </div>
+              <div className="flex flex-wrap gap-6 sm:col-span-3">
+                <Toggle checked={c.enabled !== false} onChange={(v) => setCase(i, { enabled: v })} label="Shown on the shop" />
+                <Toggle checked={!c.soldOut} onChange={(v) => setCase(i, { soldOut: !v })} label="In stock" />
+                <Toggle checked={!!c.popular} onChange={(v) => setCase(i, { popular: v })} label="Badge" />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className={`${smallBtn} mt-3`} onClick={() => set({ cases: [...p.cases, { id: "", label: "New colour", hex: "#E9D8C8" }] })}>
+          Add a case colour
         </button>
       </Card>
 

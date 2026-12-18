@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePack } from "@/components/pack/PackProvider";
 import { choiceKey, colourOf, sizeOf, type StripChoice } from "@/lib/pack";
-import { getSprites } from "./sprites";
+import { FACE_ON, getSprites } from "./sprites";
 import { ShapeIcon } from "./ShapeIcon";
 
 type Spot = {
@@ -12,6 +12,7 @@ type Spot = {
   size: number; // px for a 10 mm patch
   pick: number; // which strip's design, 0..1
   angle: number; // which pre-rendered angle, 0..1
+  faceOn: boolean; // phones: use the nearly face-on angles
   dur: number;
   delay: number;
   dx: number;
@@ -31,8 +32,8 @@ function rng(seed: number) {
 
 /** Scatter patches evenly over the whole page: one chance per grid cell, jittered. */
 function layout(w: number, h: number): Spot[] {
-  const small = w < 640;
-  const cell = small ? 128 : 178;
+  if (w < 640) return phoneLayout(w, h);
+  const cell = 178;
   const cols = Math.max(1, Math.round(w / cell));
   const cw = w / cols;
   const rows = Math.ceil(h / cell);
@@ -44,14 +45,54 @@ function layout(w: number, h: number): Spot[] {
       spots.push({
         x: (((c + 0.12 + rand() * 0.76) * cw) / w) * 100,
         y: (r + 0.12 + rand() * 0.76) * cell,
-        size: small ? 30 + rand() * 38 : 40 + rand() * 72,
+        size: 40 + rand() * 72,
         pick: rand(),
         angle: rand(),
+        faceOn: false,
         dur: 12 + rand() * 10,
         delay: -rand() * 20,
         dx: (rand() - 0.5) * 40,
         dy: -10 - rand() * 24,
         turn: (rand() - 0.5) * 40,
+      });
+    }
+  }
+  return spots;
+}
+
+/**
+ * Phones: a staggered grid, so patches are spread evenly down the screen, and
+ * every patch (with its drift and its largest size) stays fully inside the
+ * screen instead of being cut off at the edges.
+ */
+function phoneLayout(w: number, h: number): Spot[] {
+  const cols = w < 420 ? 3 : 4;
+  const cw = w / cols;
+  const rowH = 118;
+  const rows = Math.ceil(h / rowH);
+  const spots: Spot[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // every other cell, shifted each row: an even checkerboard
+      if ((r + c) % 2) continue;
+      const rand = rng(r * 131 + c * 17 + 7);
+      const size = 38 + rand() * 22;
+      const dx = (rand() - 0.5) * 24;
+      // the largest patch (12 mm) is 1.2x; keep it, plus its drift, 6px inside each edge
+      const half = (size * 1.2) / 2 + Math.abs(dx) + 6;
+      const x = Math.min(w - half, Math.max(half, (c + 0.25 + rand() * 0.5) * cw));
+      spots.push({
+        x: (x / w) * 100,
+        y: (r + 0.2 + rand() * 0.6) * rowH,
+        size,
+        pick: rand(),
+        angle: rand(),
+        faceOn: true,
+        dur: 12 + rand() * 10,
+        delay: -rand() * 20,
+        dx,
+        dy: -8 - rand() * 16,
+        turn: (rand() - 0.5) * 30,
       });
     }
   }
@@ -162,7 +203,7 @@ export function FloatingPatches() {
         const design = strips[Math.min(strips.length - 1, Math.floor(s.pick * strips.length))];
         const colour = colourOf(design);
         const urls = sprites[`${design.shape}|${colour.id}`];
-        const src = urls?.[Math.floor(s.angle * urls.length)];
+        const src = !urls ? undefined : s.faceOn && urls.length > FACE_ON.length ? urls[FACE_ON[Math.floor(s.angle * FACE_ON.length)]] : urls[Math.floor(s.angle * Math.min(urls.length, 3))];
         return (
           <span
             key={i}

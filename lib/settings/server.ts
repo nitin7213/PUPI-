@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { applyPack } from "@/pack.config";
+import { applyPack, NUDE } from "@/pack.config";
 import { applySite } from "@/site.config";
 import { readKey, writeKey } from "@/lib/server/store";
 import { defaultSettings } from "./defaults";
@@ -8,11 +8,18 @@ import type { Settings } from "./types";
 
 type Stored = Partial<{ [K in keyof Settings]: Partial<Settings[K]> }>;
 
+/** A colour list saved before pupi nude existed gets the skin tones added once; after that the admin's list is kept as it is. */
+function withNude(colours: Settings["pack"]["colours"] | undefined, added: boolean | undefined) {
+  if (!colours || added) return colours;
+  return [...colours, ...NUDE.filter((n) => !colours.some((c) => c.id === n.id))];
+}
+
 function merge(stored: Stored | null): Settings {
   const s = stored ?? {};
   const d = defaultSettings;
+  const colours = withNude(s.pack?.colours, s.pack?.nudeAdded);
   return {
-    pack: { ...d.pack, ...s.pack, pricing: { ...d.pack.pricing, ...s.pack?.pricing } },
+    pack: { ...d.pack, ...s.pack, ...(colours ? { colours, nudeAdded: true } : {}), pricing: { ...d.pack.pricing, ...s.pack?.pricing } },
     content: {
       ...d.content,
       ...s.content,

@@ -1,17 +1,22 @@
 "use client";
 
 import { usePack } from "@/components/pack/PackProvider";
-import { colourOf } from "@/lib/pack";
-import { PackFan } from "./PackFan";
+import { caseOf, colourOf } from "@/lib/pack";
+import { pack } from "@/pack.config";
+import { PackCase } from "./PackCase";
 
-/** The whole pack in its box, with a line for the colour being designed. */
+/** The whole pack with its case, and a line for the colour being designed. */
 export function PackPreview() {
-  const { active } = usePack();
+  const { active, caseId } = usePack();
   return (
     <div>
-      <PackFan />
+      <PackCase />
       <p className="display mt-6 text-center text-3xl md:text-4xl" aria-live="polite">
         {colourOf(active).headline}
+      </p>
+      <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-snug text-ink/70">
+        Each strip comes as {pack.sheetsPerStrip} sheets of {pack.patchesPerSheet}, with a {caseOf(caseId).label.toLowerCase()} PUPI
+        case that holds one sheet and has a mirror inside.
       </p>
     </div>
   );

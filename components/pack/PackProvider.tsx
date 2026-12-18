@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import { pack } from "@/pack.config";
-import { colourOf, isValidChoice, type Strip, type StripChoice } from "@/lib/pack";
+import { colourOf, isValidCase, isValidChoice, type PackDesign, type Strip, type StripChoice } from "@/lib/pack";
 import { setLiveFavicon } from "@/lib/favicon";
 import { encodePack, PACK_COOKIE, type SavedPack } from "@/lib/pack-cookie";
 
@@ -11,11 +11,12 @@ import { encodePack, PACK_COOKIE, type SavedPack } from "@/lib/pack-cookie";
  * The builder, the site theme, the floating patches, the hero patch and the
  * cart payload all read from this one state.
  */
-type State = { strips: Strip[]; activeId: string };
+type State = { strips: Strip[]; activeId: string; caseId: string };
 
 type Action =
   | { type: "load"; state: State }
   | { type: "select"; id: string }
+  | { type: "case"; id: string }
   | { type: "update"; patch: Partial<StripChoice> }
   | { type: "add" }
   | { type: "remove"; id: string };
@@ -27,6 +28,7 @@ function makeInitial(): State {
   return {
     strips: Array.from({ length: pack.minStrips }, (_, i) => ({ id: `s${i + 1}`, ...defaults })),
     activeId: "s1",
+    caseId: pack.defaults.case,
   };
 }
 
@@ -38,6 +40,8 @@ function reducer(state: State, action: Action): State {
       return action.state;
     case "select":
       return state.strips.some((s) => s.id === action.id) ? { ...state, activeId: action.id } : state;
+    case "case":
+      return isValidCase(action.id) ? { ...state, caseId: action.id } : state;
     case "update":
       return {
         ...state,
@@ -48,13 +52,13 @@ function reducer(state: State, action: Action): State {
       // A new strip starts as a copy of the one being edited.
       const source = state.strips.find((s) => s.id === state.activeId) ?? state.strips[0];
       const strip = { ...source, id: newId() };
-      return { strips: [...state.strips, strip], activeId: strip.id };
+      return { ...state, strips: [...state.strips, strip], activeId: strip.id };
     }
     case "remove": {
       if (state.strips.length <= pack.minStrips) return state;
       const strips = state.strips.filter((s) => s.id !== action.id);
       const activeId = state.activeId === action.id ? strips[Math.max(0, strips.length - 1)].id : state.activeId;
-      return { strips, activeId };
+      return { ...state, strips, activeId };
     }
   }
 }
@@ -67,7 +71,7 @@ function restore(): State | null {
       : [];
     if (strips.length < pack.minStrips || strips.length > pack.maxStrips) return null;
     const activeId = strips.some((s) => s.id === raw.activeId) ? raw.activeId : strips[0].id;
-    return { strips, activeId };
+    return { strips, activeId, caseId: isValidCase(raw.caseId) ? raw.caseId : pack.defaults.case };
   } catch {
     return null;
   }
@@ -75,11 +79,16 @@ function restore(): State | null {
 
 type PackContext = {
   strips: Strip[];
+  /** id of the case colour picked for the whole pack */
+  caseId: string;
+  /** what goes to the cart: every strip's design and the case */
+  design: PackDesign;
   active: Strip;
   activeIndex: number;
   canAdd: boolean;
   canRemove: boolean;
   select: (id: string) => void;
+  setCase: (id: string) => void;
   update: (patch: Partial<StripChoice>) => void;
   add: () => void;
   remove: (id: string) => void;
@@ -124,7 +133,7 @@ export function PackProvider({ initial, children }: { initial?: SavedPack | null
   const active = state.strips[activeIndex];
 
   // Theme the whole site from the colour of the strip being edited.
-  const theme = colourOf(active).theme;
+  const theme = colourOf(active).ui;
   useEffect(() => {
     const root = document.documentElement.style;
     root.setProperty("--pack-blush", theme.blush);
@@ -134,7 +143,7 @@ export function PackProvider({ initial, children }: { initial?: SavedPack | null
 
   // The tab icon shows the strip being designed: its shape, in its colour.
   const iconShape = active.shape;
-  const iconFill = theme.bubblegum;
+  const iconFill = colourOf(active).theme.bubblegum;
   useEffect(() => {
     setLiveFavicon(iconShape, iconFill);
   }, [iconShape, iconFill]);
@@ -142,16 +151,19 @@ export function PackProvider({ initial, children }: { initial?: SavedPack | null
   const value = useMemo<PackContext>(
     () => ({
       strips: state.strips,
+      caseId: state.caseId,
+      design: { strips: state.strips.map(({ size, shape, colour }) => ({ size, shape, colour })), case: state.caseId },
       active,
       activeIndex,
       canAdd: state.strips.length < pack.maxStrips,
       canRemove: state.strips.length > pack.minStrips,
       select: (id) => dispatch({ type: "select", id }),
+      setCase: (id) => dispatch({ type: "case", id }),
       update: (patch) => dispatch({ type: "update", patch }),
       add: () => dispatch({ type: "add" }),
       remove: (id) => dispatch({ type: "remove", id }),
     }),
-    [state.strips, active, activeIndex],
+    [state.strips, state.caseId, active, activeIndex],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

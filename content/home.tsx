@@ -5,7 +5,7 @@
 export const faqs: { q: string; a: string; draft?: boolean }[] = [
   {
     q: "Why does PUPI exist?",
-    a: "A patch does its work quietly, so the only question left is whether it's time to change it. PUPI answers that on its face: it turns cloudy where it has absorbed fluid. And because a patch sits on your face all day, you get to choose what it looks like.",
+    a: "Most of us have tried to hide a pimple: under concealer, behind our hair, or by skipping plans. PUPI flips that. Instead of hiding a spot, cover it with a cute little pupi in the shape and colour you picked. Each one is an ultra-thin hydrocolloid patch: it sits over the spot, absorbs fluid from it, and turns cloudy where it has, so you can see when it's time for a fresh one. We're building PUPI into a brand you'll know on sight: the little cloud, the case with the mirror, and your own colours. Wear with confidence. Wear pupi.",
     draft: true,
   },
   {

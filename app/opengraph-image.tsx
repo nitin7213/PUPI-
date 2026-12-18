@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { site } from "@/site.config";
 
-export const alt = "PUPI. Small patch. Big confidence.";
+export const alt = "PUPI. Wear with confidence. Wear pupi.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

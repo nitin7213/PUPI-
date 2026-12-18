@@ -5,14 +5,14 @@ import { buyPackNow } from "@/app/actions/cart";
 import { useCart } from "@/components/cart/CartProvider";
 import { usePack } from "@/components/pack/PackProvider";
 import { formatMoney } from "@/lib/format";
-import { quote, soldOutPart } from "@/lib/pack";
+import { caseOf, quote, soldOutPart } from "@/lib/pack";
 import { track } from "@/lib/analytics";
 import { pack } from "@/pack.config";
 import type { Product } from "@/lib/shopify/types";
 
 /** Pack totals, the price and the two ways to buy. */
 export function BuyBox({ product }: { product: Product }) {
-  const { strips } = usePack();
+  const { strips, caseId, design } = usePack();
   const { add, pending, error: cartError } = useCart();
   const [buying, setBuying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -25,9 +25,10 @@ export function BuyBox({ product }: { product: Product }) {
   const soldOutStrip = strips.map((st, i) => ({ i, part: soldOutPart(st) })).find((x) => x.part);
   const unavailable = soldOutStrip
     ? `Strip ${soldOutStrip.i + 1}: ${soldOutStrip.part} is out of stock. Change it to continue.`
+    : caseOf(caseId).soldOut ? `The ${caseOf(caseId).label.toLowerCase()} case is out of stock. Pick another colour.`
     : !variant ? `A ${strips.length}-strip pack isn't available.` : !variant.availableForSale ? "PUPI is sold out right now." : null;
   const busy = pending || buying;
-  const payload = strips.map(({ size, shape, colour }) => ({ size, shape, colour }));
+  const payload = design;
 
   async function onBuyNow() {
     setBuying(true);

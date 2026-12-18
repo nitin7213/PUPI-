@@ -10,7 +10,8 @@ import { Stepper } from "@/components/ui/Stepper";
 import { formatMoney } from "@/lib/format";
 import { track } from "@/lib/analytics";
 import { ShapeIcon } from "@/components/patch/ShapeIcon";
-import { colourOf, packFromAttributes, sizeOf } from "@/lib/pack";
+import { caseOf, colourOf, packFromAttributes, sizeOf } from "@/lib/pack";
+import { CaseSwatch } from "@/components/ui/CaseSwatch";
 import { pack } from "@/pack.config";
 
 export function CartDrawer() {
@@ -124,7 +125,9 @@ export function CartDrawer() {
                 <ul className="divide-y divide-ink/10">
                   {lines.map((line) => {
                     // The pack the customer built, read back from the line-item properties.
-                    const strips = packFromAttributes(line.attributes);
+                    const design = packFromAttributes(line.attributes);
+                    const strips = design?.strips ?? null;
+                    const kase = design ? caseOf(design.case) : null;
                     const title = strips ? "PUPI" : line.productTitle;
                     return (
                       <li key={line.id} className="py-5">
@@ -134,6 +137,12 @@ export function CartDrawer() {
                             {strips && (
                               <p className="mt-0.5 text-sm text-ink/70">
                                 {strips.length} strips, {strips.length * pack.patchesPerStrip} patches
+                              </p>
+                            )}
+                            {kase && (
+                              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink/70">
+                                <CaseSwatch hex={kase.hex} logo={kase.logo} className="size-5" />
+                                {kase.label} case (free)
                               </p>
                             )}
                           </div>

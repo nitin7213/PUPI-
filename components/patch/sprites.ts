@@ -5,7 +5,9 @@ import type { ShapeId } from "@/pack.config";
  * Pre-rendered patch sprites.
  *
  * Floating patches are not a live 3D scene. Each shape-and-colour pair is drawn
- * once, at three angles, into small transparent images. After that the browser
+ * once, at five angles, into small transparent images. The first three are
+ * tilted for wide screens; the last two are nearly face-on, so on phones, where
+ * patches are small, the shape still reads clearly. After that the browser
  * only moves images around with CSS transforms, which costs almost nothing.
  */
 const SIZE = 288;
@@ -13,7 +15,11 @@ const ANGLES: [number, number, number][] = [
   [-0.5, 0.55, 0.2],
   [0.4, -0.6, -0.35],
   [-0.25, -0.35, 0.7],
+  [-0.16, 0.2, 0.25],
+  [0.14, -0.18, -0.3],
 ];
+/** Sprites phones use: the nearly face-on ones. */
+export const FACE_ON = [3, 4];
 
 let stage: Promise<Stage> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -47,7 +53,7 @@ async function draw(shape: ShapeId, colour: string, sheen: string, glass: boolea
   return urls;
 }
 
-/** Three image URLs for a patch. Rejects if WebGL is unavailable. */
+/** Five image URLs for a patch. Rejects if WebGL is unavailable. */
 export function getSprites(shape: ShapeId, colour: string, sheen: string, glass = false): Promise<string[]> {
   const key = `${shape}|${colour}`;
   let job = cache.get(key);
